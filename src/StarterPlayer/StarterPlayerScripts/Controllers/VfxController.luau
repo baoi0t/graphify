@@ -1,0 +1,426 @@
+--!strict
+
+local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local controllersFolder = script.Parent
+local AnimationController = require(controllersFolder:WaitForChild("AnimationController") :: ModuleScript)
+local CameraController = require(controllersFolder:WaitForChild("CameraController") :: ModuleScript)
+local OmniVfx = require(controllersFolder:WaitForChild("OmniVfx") :: ModuleScript)
+local GunslingerVfx = require(controllersFolder:WaitForChild("GunslingerVfx") :: ModuleScript)
+
+local VfxController = {}
+
+local localPlayer = Players.LocalPlayer
+
+local function getVfxFolder(): Folder
+	local existing = Workspace:FindFirstChild("CombatVFX")
+	if existing and existing:IsA("Folder") then
+		return existing
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "CombatVFX"
+	folder.Parent = Workspace
+	return folder
+end
+
+local function createEffectPart(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType?, transparency: number?): Part
+	local part = Instance.new("Part")
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = Enum.Material.Neon
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = transparency or 0.15
+	if shape then
+		part.Shape = shape
+	end
+	part.Parent = getVfxFolder()
+	return part
+end
+
+local function spawnShockwaveRing(cframe: CFrame, startSize: Vector3, endSize: Vector3, color: Color3, duration: number): ()
+	local ring = createEffectPart(startSize, cframe, color, Enum.PartType.Cylinder, 0.2)
+	ring.CFrame = cframe * CFrame.Angles(0, 0, math.rad(90))
+	local tween = TweenService:Create(ring, TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = endSize,
+		Transparency = 1,
+	})
+	tween:Play()
+	Debris:AddItem(ring, duration + 0.05)
+end
+
+local function spawnSparks(origin: Vector3, dir: Vector3?, count: number, color: Color3, speedScale: number?): ()
+	local baseDir = if typeof(dir) == "Vector3" and dir.Magnitude > 0.1 then dir.Unit else Vector3.new(0, 1, 0)
+	local s = speedScale or 1
+	for _ = 1, count do
+		local spread = Vector3.new(
+			(math.random() * 2 - 1) * 1.1,
+			math.random(10, 100) / 100,
+			(math.random() * 2 - 1) * 1.1
+		)
+		local travel = (baseDir + spread).Unit * (math.random(25, 65) / 10) * s
+		local spark = createEffectPart(Vector3.new(0.22, 0.22, 1.1), CFrame.lookAt(origin, origin + travel), color, Enum.PartType.Block, 0.05)
+		TweenService:Create(spark, TweenInfo.new(0.26, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = CFrame.lookAt(origin + travel, origin + travel * 2),
+			Size = Vector3.new(0.05, 0.05, 0.2),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(spark, 0.28)
+	end
+end
+
+local function spawnDashAfterimage(character: Model): ()
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local hasGhostblade = character:GetAttribute("GhostbladeUntil") ~= nil and ((character:GetAttribute("GhostbladeUntil") :: number) > os.clock())
+	local color = if hasGhostblade then Color3.fromRGB(195, 95, 255) else Color3.fromRGB(255, 165, 70)
+
+	for _, partName in { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+		local src = character:FindFirstChild(partName)
+		if src and src:IsA("BasePart") then
+			local ghost = createEffectPart(src.Size, src.CFrame, color, nil, 0.45)
+			TweenService:Create(ghost, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Transparency = 1,
+				Size = src.Size * 1.08,
+			}):Play()
+			Debris:AddItem(ghost, 0.3)
+		end
+	end
+end
+
+local function spawnDamageNumber(position: Vector3, damage: number, isHeavy: boolean, isCrit: boolean?, passiveTags: { string }?): ()
+	local anchor = Instance.new("Part")
+	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+	anchor.Transparency = 1
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.Position = position + Vector3.new(math.random(-16, 16) / 10, 2.3, math.random(-16, 16) / 10)
+	anchor.Parent = getVfxFolder()
+
+	local gui = Instance.new("BillboardGui")
+	gui.Size = if isCrit then UDim2.fromOffset(150, 56) elseif isHeavy then UDim2.fromOffset(120, 48) else UDim2.fromOffset(88, 36)
+	gui.AlwaysOnTop = true
+	gui.Parent = anchor
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 0.72)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.GothamBlack
+	label.TextScaled = true
+	if isCrit then
+		label.Text = string.format("CRIT -%d!", damage)
+		label.TextColor3 = Color3.fromRGB(255, 70, 70)
+	elseif isHeavy then
+		label.Text = string.format("-%d!", damage)
+		label.TextColor3 = Color3.fromRGB(255, 215, 65)
+	else
+		label.Text = string.format("-%d", damage)
+		label.TextColor3 = Color3.fromRGB(255, 130, 65)
+	end
+	label.TextStrokeTransparency = 0.12
+	label.TextStrokeColor3 = Color3.fromRGB(20, 8, 8)
+	label.Parent = gui
+
+	if passiveTags and #passiveTags > 0 then
+		local sub = Instance.new("TextLabel")
+		sub.Size = UDim2.fromScale(1, 0.28)
+		sub.Position = UDim2.fromScale(0, 0.72)
+		sub.BackgroundTransparency = 1
+		sub.Font = Enum.Font.GothamBold
+		sub.TextScaled = true
+		local tagMap = {
+			Spellblade = "KIẾM PHÉP",
+			Botrk = "SUY VONG",
+			Cleaver = "PHÁ GIÁP",
+			Lifesteal = "HÚT MÁU",
+		}
+		local tagName = tagMap[passiveTags[1]] or passiveTags[1]
+		sub.Text = tagName
+		sub.TextColor3 = Color3.fromRGB(255, 235, 130)
+		sub.TextStrokeTransparency = 0.2
+		sub.Parent = gui
+		TweenService:Create(sub, TweenInfo.new(0.75), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+	end
+
+	local riseTween = TweenService:Create(anchor, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Position = anchor.Position + Vector3.new(0, 3.4, 0),
+	})
+	local fadeTween = TweenService:Create(label, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		TextTransparency = 1,
+		TextStrokeTransparency = 1,
+	})
+	riseTween:Play()
+	fadeTween:Play()
+	Debris:AddItem(anchor, 0.8)
+end
+
+local function flashHitTarget(target: Model, isHeavy: boolean): ()
+	local existing = target:FindFirstChild("HitFlashHighlight")
+	if existing then
+		existing:Destroy()
+	end
+	local hl = Instance.new("Highlight")
+	hl.Name = "HitFlashHighlight"
+	hl.FillColor = if isHeavy then Color3.fromRGB(255, 210, 75) else Color3.fromRGB(255, 110, 55)
+	hl.OutlineColor = Color3.new(1, 1, 1)
+	hl.FillTransparency = 0.25
+	hl.OutlineTransparency = 0.2
+	hl.Parent = target
+
+	TweenService:Create(hl, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		FillTransparency = 1,
+		OutlineTransparency = 1,
+	}):Play()
+	Debris:AddItem(hl, 0.18)
+end
+
+function VfxController.HandleEffect(data: any): ()
+	if type(data) ~= "table" then
+		return
+	end
+
+	local effectType = data.Type
+	if OmniVfx.HandleEffect(data) then
+		return
+	end
+	if GunslingerVfx.HandleEffect(data) then
+		return
+	end
+	if effectType == "AttackAnim" then
+		local character = data.Character
+		local step = data.ComboStep
+		if typeof(character) == "Instance" and character:IsA("Model") then
+			local actionName = "M1_" .. tostring(step)
+			if step == 1 or step == 2 then
+				AnimationController.PlayAction(character, actionName, 0.24)
+			elseif step == 3 then
+				AnimationController.PlayAction(character, actionName, 0.34)
+			end
+			local origin = data.Origin
+			if typeof(origin) == "CFrame" then
+				if step == 1 or step == 2 then
+					local arc = createEffectPart(Vector3.new(2.2, 0.3, 3.2), origin * CFrame.new(0, 0.2, -2.5), Color3.fromRGB(255, 155, 65), Enum.PartType.Ball, 0.25)
+					TweenService:Create(arc, TweenInfo.new(0.18), {
+						Size = Vector3.new(4.2, 0.2, 5.2),
+						Transparency = 1,
+					}):Play()
+					Debris:AddItem(arc, 0.2)
+				elseif step == 3 then
+					spawnShockwaveRing(origin * CFrame.new(0, -0.3, 0), Vector3.new(0.25, 2, 2), Vector3.new(0.15, 9.5, 9.5), Color3.fromRGB(255, 185, 75), 0.28)
+				elseif step == 4 then
+					local forwardCF = origin * CFrame.new(0, 0, -3.5) * CFrame.Angles(math.rad(90), 0, 0)
+					spawnShockwaveRing(forwardCF, Vector3.new(0.4, 2, 2), Vector3.new(0.2, 12, 12), Color3.fromRGB(255, 145, 45), 0.34)
+					spawnShockwaveRing(forwardCF, Vector3.new(0.3, 1.5, 1.5), Vector3.new(0.15, 8, 8), Color3.fromRGB(255, 225, 110), 0.24)
+					spawnSparks((origin * CFrame.new(0, 0, -3)).Position, origin.LookVector, 8, Color3.fromRGB(255, 190, 75), 1.2)
+				end
+			end
+			if character == localPlayer.Character then
+				CameraController.TriggerSkillCamera(actionName)
+			end
+		end
+	elseif effectType == "HitImpact" then
+		local target = data.Target
+		if typeof(target) == "Instance" and target:IsA("Model") and data.HitType ~= "Tick" then
+			AnimationController.PlayHitReaction(target, data.HitType or "Light", data.HitDir)
+			flashHitTarget(target, data.IsHeavy == true)
+		end
+
+		local pos = data.Position
+		if typeof(pos) == "Vector3" then
+			local isHeavy = data.IsHeavy == true
+			local isCrit = data.IsCrit == true
+			if data.HitType == "Tick" then
+				-- Sát thương theo thời gian: chỉ hiện số nhỏ, không phản ứng/rung camera
+				spawnDamageNumber(pos, data.Damage or 0, false, false, nil)
+				return
+			end
+			local baseColor = if typeof(data.Color) == "Color3" then data.Color else Color3.fromRGB(255, 110, 45)
+			local color = if isCrit then Color3.fromRGB(255, 80, 80) elseif isHeavy then Color3.fromRGB(255, 200, 60) else baseColor
+			local burst = createEffectPart(
+				if isHeavy then Vector3.new(2, 2, 2) else Vector3.new(1.2, 1.2, 1.2),
+				CFrame.new(pos),
+				color,
+				Enum.PartType.Ball,
+				0.15
+			)
+			local targetSize = if isCrit then Vector3.new(8.5, 8.5, 8.5) elseif isHeavy then Vector3.new(7, 7, 7) else Vector3.new(4, 4, 4)
+			TweenService:Create(burst, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = targetSize,
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(burst, 0.25)
+
+			spawnSparks(pos, data.HitDir, if isHeavy then 8 else 4, color, if isHeavy then 1.3 else 0.9)
+			spawnDamageNumber(pos, data.Damage or 0, isHeavy, isCrit, data.PassiveTags)
+			if data.Attacker == localPlayer then
+				CameraController.AddShake(if isHeavy then 0.55 else 0.22)
+				CameraController.TriggerSkillCamera("HitKick")
+			end
+		end
+	elseif effectType == "DashVfx" then
+		local character = data.Character
+		if typeof(character) == "Instance" and character:IsA("Model") then
+			AnimationController.PlayAction(character, "Dash", 0.24)
+			spawnDashAfterimage(character)
+			task.delay(0.09, function()
+				if character.Parent then
+					spawnDashAfterimage(character)
+				end
+			end)
+			if character == localPlayer.Character then
+				CameraController.TriggerSkillCamera("Dash")
+			end
+		end
+		local origin = data.Origin
+		local dir = data.Direction
+		if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" then
+			local cf = CFrame.lookAt(origin, origin + dir) * CFrame.Angles(math.rad(90), 0, 0)
+			spawnShockwaveRing(cf, Vector3.new(0.3, 2, 2), Vector3.new(0.15, 7, 7), Color3.fromRGB(255, 175, 80), 0.25)
+		end
+	elseif effectType == "SkillVfx" then
+		local character = data.Character
+		local skillKey = data.SkillKey
+		local origin = data.Origin
+		if typeof(character) ~= "Instance" or not character:IsA("Model") then
+			return
+		end
+		local isLocal = character == localPlayer.Character
+
+		if skillKey == "Q" then
+			AnimationController.PlayAction(character, "Q", 0.78)
+			if isLocal then
+				CameraController.TriggerSkillCamera("Q")
+			end
+			for i = 1, 6 do
+				task.delay((i - 1) * 0.11, function()
+					if not character.Parent then
+						return
+					end
+					local root = character:FindFirstChild("HumanoidRootPart")
+					if root and root:IsA("BasePart") then
+						local punchPos = root.CFrame * CFrame.new(math.random(-12, 12) / 10, math.random(-5, 8) / 10, -3.5)
+						local orb = createEffectPart(Vector3.new(1.3, 1.3, 2.8), punchPos, Color3.fromRGB(255, 130, 40), Enum.PartType.Ball, 0.2)
+						TweenService:Create(orb, TweenInfo.new(0.16), {
+							Size = Vector3.new(2.2, 2.2, 5.2),
+							Transparency = 1,
+						}):Play()
+						Debris:AddItem(orb, 0.18)
+					end
+				end)
+			end
+		elseif skillKey == "E" then
+			AnimationController.PlayAction(character, "E", 0.55)
+			if isLocal then
+				CameraController.TriggerSkillCamera("E")
+			end
+			if typeof(origin) == "CFrame" then
+				for k = 1, 3 do
+					task.delay((k - 1) * 0.08, function()
+						local ringCF = origin * CFrame.new(0, (k - 1) * 2.2, -1.5)
+						spawnShockwaveRing(ringCF, Vector3.new(0.35, 2, 2), Vector3.new(0.2, 8 + k * 2, 8 + k * 2), Color3.fromRGB(255, 205, 55), 0.34)
+					end)
+				end
+				local pillar = createEffectPart(Vector3.new(2.2, 10, 2.2), origin * CFrame.new(0, 4, -2), Color3.fromRGB(255, 190, 65), Enum.PartType.Cylinder, 0.35)
+				pillar.CFrame = (origin * CFrame.new(0, 4, -2)) * CFrame.Angles(0, 0, math.rad(90))
+				TweenService:Create(pillar, TweenInfo.new(0.32), {
+					Size = Vector3.new(16, 0.4, 0.4),
+					Transparency = 1,
+				}):Play()
+				Debris:AddItem(pillar, 0.35)
+			end
+		elseif skillKey == "R" then
+			AnimationController.PlayAction(character, "R", 0.62)
+			if isLocal then
+				CameraController.TriggerSkillCamera("R")
+			end
+		elseif skillKey == "F" then
+			AnimationController.PlayAction(character, "F", 0.68)
+			if isLocal then
+				CameraController.TriggerSkillCamera("F")
+			end
+			if typeof(origin) == "CFrame" then
+				local chargeSphere = createEffectPart(Vector3.new(4, 4, 4), origin, Color3.fromRGB(255, 225, 95), Enum.PartType.Ball, 0.35)
+				TweenService:Create(chargeSphere, TweenInfo.new(0.28), {
+					Size = Vector3.new(1, 1, 1),
+					Transparency = 0.05,
+				}):Play()
+				Debris:AddItem(chargeSphere, 0.3)
+
+				task.delay(0.28, function()
+					local nova = createEffectPart(Vector3.new(4, 4, 4), origin, Color3.fromRGB(255, 185, 55), Enum.PartType.Ball, 0.15)
+					TweenService:Create(nova, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						Size = Vector3.new(38, 38, 38),
+						Transparency = 1,
+					}):Play()
+					Debris:AddItem(nova, 0.48)
+
+					local pillar = createEffectPart(Vector3.new(28, 6, 6), origin * CFrame.new(0, 8, 0), Color3.fromRGB(255, 220, 100), Enum.PartType.Cylinder, 0.2)
+					pillar.CFrame = (origin * CFrame.new(0, 8, 0)) * CFrame.Angles(0, 0, math.rad(90))
+					TweenService:Create(pillar, TweenInfo.new(0.45), {
+						Size = Vector3.new(36, 12, 12),
+						Transparency = 1,
+					}):Play()
+					Debris:AddItem(pillar, 0.48)
+
+					spawnShockwaveRing(origin * CFrame.new(0, -2.5, 0), Vector3.new(0.5, 4, 4), Vector3.new(0.25, 42, 42), Color3.fromRGB(255, 100, 35), 0.52)
+					spawnShockwaveRing(origin * CFrame.new(0, -2.3, 0), Vector3.new(0.4, 3, 3), Vector3.new(0.2, 30, 30), Color3.fromRGB(255, 230, 110), 0.4)
+					spawnSparks(origin.Position, Vector3.new(0, 1, 0), 16, Color3.fromRGB(255, 210, 85), 2.0)
+				end)
+			end
+		end
+	elseif effectType == "GroundSlamImpact" then
+		local pos = data.Position
+		if typeof(pos) == "Vector3" then
+			local groundCF = CFrame.new(pos.X, math.max(0.2, pos.Y - 2.6), pos.Z)
+			spawnShockwaveRing(groundCF, Vector3.new(0.5, 3, 3), Vector3.new(0.25, 30, 30), Color3.fromRGB(255, 90, 45), 0.46)
+			spawnShockwaveRing(groundCF * CFrame.new(0, 0.2, 0), Vector3.new(0.35, 2, 2), Vector3.new(0.2, 20, 20), Color3.fromRGB(255, 200, 70), 0.32)
+			local craterGlow = createEffectPart(Vector3.new(0.2, 6, 6), groundCF, Color3.fromRGB(255, 110, 40), Enum.PartType.Cylinder, 0.25)
+			craterGlow.CFrame = groundCF * CFrame.Angles(0, 0, math.rad(90))
+			TweenService:Create(craterGlow, TweenInfo.new(0.65), {
+				Size = Vector3.new(0.1, 22, 22),
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(craterGlow, 0.68)
+
+			for i = 1, 12 do
+				local angle = (i / 12) * math.pi * 2
+				local rockPos = groundCF.Position + Vector3.new(math.cos(angle) * 5.5, 0.8, math.sin(angle) * 5.5)
+				local rock = createEffectPart(Vector3.new(1.9, 1.5, 1.9), CFrame.new(rockPos) * CFrame.Angles(angle, i, 0), Color3.fromRGB(95, 85, 80), Enum.PartType.Block, 0)
+				rock.Material = Enum.Material.Slate
+				TweenService:Create(rock, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Position = rockPos + Vector3.new(math.cos(angle) * 2.5, -1.8, math.sin(angle) * 2.5),
+					Transparency = 1,
+				}):Play()
+				Debris:AddItem(rock, 0.7)
+			end
+			spawnSparks(groundCF.Position + Vector3.new(0, 0.6, 0), Vector3.new(0, 1, 0), 12, Color3.fromRGB(255, 145, 55), 1.6)
+			CameraController.TriggerSkillCamera("R_Impact")
+		end
+	elseif effectType == "PassiveVfx" then
+		local pos = data.Position
+		if typeof(pos) == "Vector3" then
+			local passive = data.Passive
+			local radius = (data.Radius :: number?) or 9
+			if passive == "Iceborn" then
+				local groundCF = CFrame.new(pos.X, math.max(0.2, pos.Y - 2.3), pos.Z)
+				spawnShockwaveRing(groundCF, Vector3.new(0.3, 3, 3), Vector3.new(0.2, radius * 2, radius * 2), Color3.fromRGB(95, 215, 255), 0.55)
+				spawnSparks(pos, Vector3.new(0, 1, 0), 10, Color3.fromRGB(145, 235, 255), 1.2)
+			elseif passive == "Sunfire" then
+				local groundCF = CFrame.new(pos.X, math.max(0.2, pos.Y - 2.4), pos.Z)
+				spawnShockwaveRing(groundCF, Vector3.new(0.2, 4, 4), Vector3.new(0.15, radius * 2, radius * 2), Color3.fromRGB(255, 125, 40), 0.45)
+			end
+		end
+	end
+end
+
+return VfxController

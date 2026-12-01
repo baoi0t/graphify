@@ -1,0 +1,531 @@
+--!strict
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local OmniAnimations = require(script.Parent:WaitForChild("OmniAnimations") :: ModuleScript)
+local GunslingerAnimations = require(script.Parent:WaitForChild("GunslingerAnimations") :: ModuleScript)
+
+local AnimationController = {}
+
+type JointMap = {
+	Root: Motor6D?,
+	Neck: Motor6D?,
+	LeftShoulder: Motor6D?,
+	RightShoulder: Motor6D?,
+	LeftHip: Motor6D?,
+	RightHip: Motor6D?,
+}
+
+type ActionState = {
+	Name: string,
+	StartTime: number,
+	Duration: number,
+	SideSign: number,
+	Intensity: number,
+}
+
+type PoseOffsets = {
+	Root: CFrame,
+	Neck: CFrame,
+	LeftShoulder: CFrame,
+	RightShoulder: CFrame,
+	LeftHip: CFrame,
+	RightHip: CFrame,
+}
+
+local ZERO_POSE: PoseOffsets = {
+	Root = CFrame.new(),
+	Neck = CFrame.new(),
+	LeftShoulder = CFrame.new(),
+	RightShoulder = CFrame.new(),
+	LeftHip = CFrame.new(),
+	RightHip = CFrame.new(),
+}
+
+local localPlayer = Players.LocalPlayer
+local activeActions: { [Model]: ActionState } = {}
+local baseC0Cache: { [Motor6D]: CFrame } = {}
+local cachedJoints: { [Model]: JointMap } = {}
+local hitSideFlip: { [Model]: number } = {}
+
+local function getBaseC0(motor: Motor6D?): CFrame
+	if not motor then
+		return CFrame.new()
+	end
+	local cached = baseC0Cache[motor]
+	if not cached then
+		cached = motor.C0
+		baseC0Cache[motor] = cached
+	end
+	return cached
+end
+
+local function findMotor(parent: Instance?, motorName: string): Motor6D?
+	if not parent then
+		return nil
+	end
+	local m = parent:FindFirstChild(motorName)
+	if m and m:IsA("Motor6D") then
+		getBaseC0(m)
+		return m
+	end
+	return nil
+end
+
+local function getJoints(character: Model): JointMap
+	local existing = cachedJoints[character]
+	if existing and existing.Root and existing.Root.Parent then
+		return existing
+	end
+
+	local root = character:FindFirstChild("HumanoidRootPart")
+	local torso = character:FindFirstChild("Torso")
+	local joints: JointMap = {
+		Root = findMotor(root, "RootJoint"),
+		Neck = findMotor(torso, "Neck"),
+		LeftShoulder = findMotor(torso, "Left Shoulder"),
+		RightShoulder = findMotor(torso, "Right Shoulder"),
+		LeftHip = findMotor(torso, "Left Hip"),
+		RightHip = findMotor(torso, "Right Hip"),
+	}
+	cachedJoints[character] = joints
+	return joints
+end
+
+local function setFistTrails(character: Model, enabled: boolean): ()
+	for _, side in { "Right", "Left" } do
+		local gauntlet = character:FindFirstChild("BrawlerGauntlet_" .. side)
+		if gauntlet then
+			local trail = gauntlet:FindFirstChild("FistTrail", true)
+			if trail and trail:IsA("Trail") then
+				trail.Enabled = enabled
+			end
+		end
+	end
+end
+
+local function computeLocomotionPose(character: Model, t: number): PoseOffsets
+	local omniPose = OmniAnimations.ComputeLocomotion(character, t)
+	if omniPose then
+		return omniPose
+	end
+	local gunPose = GunslingerAnimations.ComputeLocomotion(character, t)
+	if gunPose then
+		return gunPose
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not humanoid or not root or not root:IsA("BasePart") then
+		return ZERO_POSE
+	end
+
+	local state = humanoid:GetState()
+	local flatVel = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
+	local speed = flatVel.Magnitude
+
+	-- Nhảy / Rơi trên không
+	if state == Enum.HumanoidStateType.Jumping or (state == Enum.HumanoidStateType.Freefall and root.AssemblyLinearVelocity.Y > 2) then
+		return {
+			Root = CFrame.new(0, 0.1, 0) * CFrame.Angles(math.rad(-10), 0, 0),
+			Neck = CFrame.Angles(math.rad(8), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(45), 0, math.rad(-25)),
+			RightShoulder = CFrame.Angles(math.rad(45), 0, math.rad(25)),
+			LeftHip = CFrame.Angles(math.rad(-42), 0, 0),
+			RightHip = CFrame.Angles(math.rad(22), 0, 0),
+		}
+	elseif state == Enum.HumanoidStateType.Freefall then
+		return {
+			Root = CFrame.Angles(math.rad(12), 0, 0),
+			Neck = CFrame.Angles(math.rad(-10), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(30), 0, math.rad(-40)),
+			RightShoulder = CFrame.Angles(math.rad(30), 0, math.rad(40)),
+			LeftHip = CFrame.Angles(math.rad(-20), 0, 0),
+			RightHip = CFrame.Angles(math.rad(-35), 0, 0),
+		}
+	end
+
+	-- Chạy / Di chuyển
+	if speed > 1.5 then
+		local freq = math.clamp(speed * 0.58, 7, 15)
+		local swing = math.sin(t * freq)
+		local stride = math.clamp(speed / 18, 0.4, 1.3)
+		local bounce = math.abs(math.cos(t * freq)) * 0.18 * stride
+
+		return {
+			Root = CFrame.new(0, bounce, 0) * CFrame.Angles(math.rad(14 * stride), math.rad(swing * 8), 0),
+			Neck = CFrame.Angles(math.rad(-10 * stride), math.rad(-swing * 6), 0),
+			LeftShoulder = CFrame.Angles(math.rad(-swing * 48 * stride + 22), 0, math.rad(-14)),
+			RightShoulder = CFrame.Angles(math.rad(swing * 48 * stride + 22), 0, math.rad(14)),
+			LeftHip = CFrame.Angles(math.rad(swing * 48 * stride), 0, 0),
+			RightHip = CFrame.Angles(math.rad(-swing * 48 * stride), 0, 0),
+		}
+	end
+
+	-- Thế thủ Võ Sư (Idle Combat Stance)
+	local breath = math.sin(t * 3.0)
+	return {
+		Root = CFrame.new(0, breath * 0.06, 0) * CFrame.Angles(math.rad(4), math.rad(-18), 0),
+		Neck = CFrame.Angles(math.rad(-4 + breath * 2), math.rad(16), 0),
+		LeftShoulder = CFrame.Angles(math.rad(72 + breath * 4), math.rad(-18), math.rad(-16)),
+		RightShoulder = CFrame.Angles(math.rad(56 + breath * 4), math.rad(20), math.rad(18)),
+		LeftHip = CFrame.Angles(math.rad(-10), math.rad(-10), math.rad(-5)),
+		RightHip = CFrame.Angles(math.rad(14), math.rad(10), math.rad(5)),
+	}
+end
+
+local function computeDummyIdlePose(character: Model, t: number): PoseOffsets
+	local isHeavy = ((character:GetAttribute("KnockbackResistance") :: number?) or 0) > 0.3
+	local sway = math.sin(t * (if isHeavy then 1.8 else 2.6))
+	if isHeavy then
+		return {
+			Root = CFrame.new(0, sway * 0.03, 0),
+			Neck = CFrame.Angles(math.rad(-4 + sway * 1.5), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(18), 0, math.rad(-14)),
+			RightShoulder = CFrame.Angles(math.rad(18), 0, math.rad(14)),
+			LeftHip = CFrame.Angles(0, 0, math.rad(-4)),
+			RightHip = CFrame.Angles(0, 0, math.rad(4)),
+		}
+	end
+	return {
+		Root = CFrame.new(0, sway * 0.04, 0) * CFrame.Angles(0, math.rad(sway * 3), 0),
+		Neck = CFrame.Angles(math.rad(sway * 2), math.rad(-sway * 3), 0),
+		LeftShoulder = CFrame.Angles(math.rad(10 + sway * 3), 0, math.rad(-10)),
+		RightShoulder = CFrame.Angles(math.rad(10 - sway * 3), 0, math.rad(10)),
+		LeftHip = CFrame.new(),
+		RightHip = CFrame.new(),
+	}
+end
+
+local function computeActionPose(actionName: string, p: number, t: number, sideSign: number, intensity: number): PoseOffsets
+	local omniAction = OmniAnimations.ComputeAction(actionName, p, t, sideSign, intensity)
+	if omniAction then
+		return omniAction
+	end
+	local gunAction = GunslingerAnimations.ComputeAction(actionName, p, t, sideSign, intensity)
+	if gunAction then
+		return gunAction
+	end
+	-- Phản ứng dính đòn của hình nhân / mục tiêu
+	if actionName == "HitLight" then
+		local recoil = math.sin(math.clamp(p, 0, 1) * math.pi) * intensity
+		local s = sideSign
+		return {
+			Root = CFrame.new(0, -0.08 * recoil, 0.18 * recoil) * CFrame.Angles(math.rad(-22 * recoil), math.rad(28 * s * recoil), math.rad(10 * s * recoil)),
+			Neck = CFrame.Angles(math.rad(-32 * recoil), math.rad(-24 * s * recoil), math.rad(14 * s * recoil)),
+			LeftShoulder = CFrame.Angles(math.rad(-28 * recoil), 0, math.rad(-38 * recoil)),
+			RightShoulder = CFrame.Angles(math.rad(-28 * recoil), 0, math.rad(38 * recoil)),
+			LeftHip = CFrame.Angles(math.rad(16 * recoil), 0, 0),
+			RightHip = CFrame.Angles(math.rad(-12 * recoil), 0, 0),
+		}
+	elseif actionName == "HitHeavy" then
+		local snap = math.sin(math.clamp(p * 1.15, 0, 1) * math.pi) * intensity
+		local s = sideSign
+		return {
+			Root = CFrame.new(0, -0.25 * snap, 0.42 * snap) * CFrame.Angles(math.rad(-38 * snap), math.rad(40 * s * snap), math.rad(14 * s * snap)),
+			Neck = CFrame.Angles(math.rad(-45 * snap), math.rad(-30 * s * snap), 0),
+			LeftShoulder = CFrame.Angles(math.rad(35 * snap), 0, math.rad(-65 * snap)),
+			RightShoulder = CFrame.Angles(math.rad(35 * snap), 0, math.rad(65 * snap)),
+			LeftHip = CFrame.Angles(math.rad(34 * snap), 0, math.rad(-8 * snap)),
+			RightHip = CFrame.Angles(math.rad(22 * snap), 0, math.rad(8 * snap)),
+		}
+	elseif actionName == "HitLaunch" then
+		local arc = math.sin(math.clamp(p, 0, 1) * math.pi) * intensity
+		return {
+			Root = CFrame.new(0, 0.25 * arc, 0.2 * arc) * CFrame.Angles(math.rad(-48 * arc), math.rad(22 * sideSign * arc), math.rad(16 * sideSign * arc)),
+			Neck = CFrame.Angles(math.rad(-38 * arc), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(135 * arc), 0, math.rad(-48 * arc)),
+			RightShoulder = CFrame.Angles(math.rad(135 * arc), 0, math.rad(48 * arc)),
+			LeftHip = CFrame.Angles(math.rad(-35 * arc), 0, math.rad(-10 * arc)),
+			RightHip = CFrame.Angles(math.rad(28 * arc), 0, math.rad(10 * arc)),
+		}
+	elseif actionName == "HitSlam" then
+		local crumple = math.sin(math.clamp(p, 0, 1) * math.pi) * intensity
+		return {
+			Root = CFrame.new(0, -0.65 * crumple, 0.35 * crumple) * CFrame.Angles(math.rad(46 * crumple), math.rad(32 * sideSign * crumple), math.rad(18 * sideSign * crumple)),
+			Neck = CFrame.Angles(math.rad(32 * crumple), math.rad(20 * sideSign * crumple), 0),
+			LeftShoulder = CFrame.Angles(math.rad(75 * crumple), 0, math.rad(-58 * crumple)),
+			RightShoulder = CFrame.Angles(math.rad(75 * crumple), 0, math.rad(58 * crumple)),
+			LeftHip = CFrame.Angles(math.rad(-55 * crumple), 0, math.rad(-12 * crumple)),
+			RightHip = CFrame.Angles(math.rad(-42 * crumple), 0, math.rad(12 * crumple)),
+		}
+	end
+
+	-- p trong khoảng [0, 1]
+	if actionName == "Dash" then
+		return {
+			Root = CFrame.new(0, -0.35, 0) * CFrame.Angles(math.rad(34), 0, 0),
+			Neck = CFrame.Angles(math.rad(-26), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(-55), 0, math.rad(-22)),
+			RightShoulder = CFrame.Angles(math.rad(-55), 0, math.rad(22)),
+			LeftHip = CFrame.Angles(math.rad(35), 0, 0),
+			RightHip = CFrame.Angles(math.rad(-25), 0, 0),
+		}
+	elseif actionName == "M1_1" then
+		local punch = math.sin(math.clamp(p * 1.4, 0, 1) * math.pi)
+		return {
+			Root = CFrame.Angles(math.rad(10 * punch), math.rad(-42 * punch), 0),
+			Neck = CFrame.Angles(0, math.rad(38 * punch), 0),
+			LeftShoulder = CFrame.Angles(math.rad(92 * punch + 30), math.rad(12 * punch), math.rad(-8)),
+			RightShoulder = CFrame.Angles(math.rad(32), 0, math.rad(24)),
+			LeftHip = CFrame.Angles(math.rad(-18 * punch), 0, 0),
+			RightHip = CFrame.Angles(math.rad(22 * punch), 0, 0),
+		}
+	elseif actionName == "M1_2" then
+		local punch = math.sin(math.clamp(p * 1.4, 0, 1) * math.pi)
+		return {
+			Root = CFrame.Angles(math.rad(12 * punch), math.rad(46 * punch), 0),
+			Neck = CFrame.Angles(0, math.rad(-42 * punch), 0),
+			LeftShoulder = CFrame.Angles(math.rad(35), 0, math.rad(-24)),
+			RightShoulder = CFrame.Angles(math.rad(96 * punch + 30), math.rad(-14 * punch), math.rad(8)),
+			LeftHip = CFrame.Angles(math.rad(22 * punch), 0, 0),
+			RightHip = CFrame.Angles(math.rad(-18 * punch), 0, 0),
+		}
+	elseif actionName == "M1_3" then
+		local spin = p * math.pi * 2
+		local kick = math.sin(math.clamp(p * 1.25, 0, 1) * math.pi)
+		return {
+			Root = CFrame.Angles(math.rad(-12 * kick), -spin, math.rad(18 * kick)),
+			Neck = CFrame.Angles(0, math.rad(15), 0),
+			LeftShoulder = CFrame.Angles(math.rad(45), 0, math.rad(-42)),
+			RightShoulder = CFrame.Angles(math.rad(45), 0, math.rad(42)),
+			LeftHip = CFrame.Angles(math.rad(-12), 0, 0),
+			RightHip = CFrame.Angles(math.rad(98 * kick), 0, math.rad(28 * kick)),
+		}
+	elseif actionName == "M1_4" then
+		if p < 0.3 then
+			local w = p / 0.3
+			return {
+				Root = CFrame.Angles(math.rad(-14 * w), math.rad(-52 * w), 0),
+				Neck = CFrame.Angles(0, math.rad(44 * w), 0),
+				LeftShoulder = CFrame.Angles(math.rad(55), 0, math.rad(-20)),
+				RightShoulder = CFrame.Angles(math.rad(-42 * w), 0, math.rad(35)),
+				LeftHip = CFrame.Angles(math.rad(-15), 0, 0),
+				RightHip = CFrame.Angles(math.rad(18), 0, 0),
+			}
+		else
+			local s = math.sin(math.clamp((p - 0.3) / 0.7, 0, 1) * math.pi)
+			return {
+				Root = CFrame.new(0, 0, -0.35 * s) * CFrame.Angles(math.rad(24 * s), math.rad(56 * s), 0),
+				Neck = CFrame.Angles(math.rad(-15 * s), math.rad(-48 * s), 0),
+				LeftShoulder = CFrame.Angles(math.rad(20), 0, math.rad(-35)),
+				RightShoulder = CFrame.Angles(math.rad(106 * s + 25), math.rad(-18 * s), math.rad(6)),
+				LeftHip = CFrame.Angles(math.rad(28 * s), 0, 0),
+				RightHip = CFrame.Angles(math.rad(-26 * s), 0, 0),
+			}
+		end
+	elseif actionName == "Q" then
+		local rapid = math.sin(t * 44)
+		return {
+			Root = CFrame.Angles(math.rad(14), math.rad(rapid * 22), 0),
+			Neck = CFrame.Angles(math.rad(-10), math.rad(-rapid * 18), 0),
+			LeftShoulder = CFrame.Angles(math.rad(88 + rapid * 42), math.rad(10), math.rad(-12)),
+			RightShoulder = CFrame.Angles(math.rad(88 - rapid * 42), math.rad(-10), math.rad(12)),
+			LeftHip = CFrame.Angles(math.rad(-16), 0, 0),
+			RightHip = CFrame.Angles(math.rad(22), 0, 0),
+		}
+	elseif actionName == "E" then
+		if p < 0.24 then
+			local c = p / 0.24
+			return {
+				Root = CFrame.new(0, -0.55 * c, 0) * CFrame.Angles(math.rad(22 * c), math.rad(-25 * c), 0),
+				Neck = CFrame.Angles(math.rad(-15 * c), math.rad(20 * c), 0),
+				LeftShoulder = CFrame.Angles(math.rad(40), 0, math.rad(-20)),
+				RightShoulder = CFrame.Angles(math.rad(-25 * c), 0, math.rad(25)),
+				LeftHip = CFrame.Angles(math.rad(-45 * c), 0, 0),
+				RightHip = CFrame.Angles(math.rad(-30 * c), 0, 0),
+			}
+		else
+			local u = math.clamp((p - 0.24) / 0.55, 0, 1)
+			return {
+				Root = CFrame.new(0, 0.25 * u, 0) * CFrame.Angles(math.rad(-18 * u), math.rad(42 * u), 0),
+				Neck = CFrame.Angles(math.rad(20 * u), math.rad(-32 * u), 0),
+				LeftShoulder = CFrame.Angles(math.rad(25), 0, math.rad(-35)),
+				RightShoulder = CFrame.Angles(math.rad(158 * u), 0, math.rad(14)),
+				LeftHip = CFrame.Angles(math.rad(-30 * u), 0, 0),
+				RightHip = CFrame.Angles(math.rad(20 * u), 0, 0),
+			}
+		end
+	elseif actionName == "R" then
+		if p < 0.42 then
+			local rise = p / 0.42
+			return {
+				Root = CFrame.new(0, 0.4 * rise, 0) * CFrame.Angles(math.rad(-18 * rise), 0, 0),
+				Neck = CFrame.Angles(math.rad(12 * rise), 0, 0),
+				LeftShoulder = CFrame.Angles(math.rad(125 * rise), 0, math.rad(-28)),
+				RightShoulder = CFrame.Angles(math.rad(125 * rise), 0, math.rad(28)),
+				LeftHip = CFrame.Angles(math.rad(-55 * rise), 0, 0),
+				RightHip = CFrame.Angles(math.rad(-42 * rise), 0, 0),
+			}
+		else
+			local slam = math.clamp((p - 0.42) / 0.35, 0, 1)
+			return {
+				Root = CFrame.new(0, -0.65 * slam, 0) * CFrame.Angles(math.rad(38 * slam), 0, 0),
+				Neck = CFrame.Angles(math.rad(-20 * slam), 0, 0),
+				LeftShoulder = CFrame.Angles(math.rad(45), 0, math.rad(-48)),
+				RightShoulder = CFrame.Angles(math.rad(45), 0, math.rad(48)),
+				LeftHip = CFrame.Angles(math.rad(-38 * slam), 0, 0),
+				RightHip = CFrame.Angles(math.rad(55 * slam), 0, 0),
+			}
+		end
+	elseif actionName == "F" then
+		if p < 0.45 then
+			local charge = p / 0.45
+			return {
+				Root = CFrame.new(0, -0.3 * charge, 0) * CFrame.Angles(math.rad(16 * charge), 0, 0),
+				Neck = CFrame.Angles(math.rad(-15 * charge), 0, 0),
+				LeftShoulder = CFrame.Angles(math.rad(68 * charge), math.rad(35 * charge), math.rad(20 * charge)),
+				RightShoulder = CFrame.Angles(math.rad(68 * charge), math.rad(-35 * charge), math.rad(-20 * charge)),
+				LeftHip = CFrame.Angles(math.rad(-24 * charge), 0, math.rad(-10)),
+				RightHip = CFrame.Angles(math.rad(-24 * charge), 0, math.rad(10)),
+			}
+		else
+			local burst = math.clamp((p - 0.45) / 0.35, 0, 1)
+			return {
+				Root = CFrame.new(0, 0.2 * burst, 0) * CFrame.Angles(math.rad(-22 * burst), 0, 0),
+				Neck = CFrame.Angles(math.rad(26 * burst), 0, 0),
+				LeftShoulder = CFrame.Angles(math.rad(35), 0, math.rad(-82 * burst)),
+				RightShoulder = CFrame.Angles(math.rad(35), 0, math.rad(82 * burst)),
+				LeftHip = CFrame.Angles(math.rad(15 * burst), 0, math.rad(-14)),
+				RightHip = CFrame.Angles(math.rad(15 * burst), 0, math.rad(14)),
+			}
+		end
+	end
+
+	return ZERO_POSE
+end
+
+local function applyPose(joints: JointMap, target: PoseOffsets, alpha: number): ()
+	if joints.Root then
+		joints.Root.C0 = joints.Root.C0:Lerp(getBaseC0(joints.Root) * target.Root, alpha)
+	end
+	if joints.Neck then
+		joints.Neck.C0 = joints.Neck.C0:Lerp(getBaseC0(joints.Neck) * target.Neck, alpha)
+	end
+	if joints.LeftShoulder then
+		joints.LeftShoulder.C0 = joints.LeftShoulder.C0:Lerp(getBaseC0(joints.LeftShoulder) * target.LeftShoulder, alpha)
+	end
+	if joints.RightShoulder then
+		joints.RightShoulder.C0 = joints.RightShoulder.C0:Lerp(getBaseC0(joints.RightShoulder) * target.RightShoulder, alpha)
+	end
+	if joints.LeftHip then
+		joints.LeftHip.C0 = joints.LeftHip.C0:Lerp(getBaseC0(joints.LeftHip) * target.LeftHip, alpha)
+	end
+	if joints.RightHip then
+		joints.RightHip.C0 = joints.RightHip.C0:Lerp(getBaseC0(joints.RightHip) * target.RightHip, alpha)
+	end
+end
+
+function AnimationController.PlayAction(character: Model, actionName: string, duration: number): ()
+	activeActions[character] = {
+		Name = actionName,
+		StartTime = os.clock(),
+		Duration = duration,
+		SideSign = 1,
+		Intensity = 1,
+	}
+	if actionName ~= "Dash" then
+		setFistTrails(character, true)
+	end
+end
+
+function AnimationController.PlayHitReaction(target: Model, hitType: string, hitDir: Vector3?): ()
+	local root = target:FindFirstChild("HumanoidRootPart")
+	local side = -(hitSideFlip[target] or 1)
+	if root and root:IsA("BasePart") and typeof(hitDir) == "Vector3" then
+		local rightDot = root.CFrame.RightVector:Dot(hitDir)
+		if math.abs(rightDot) > 0.2 then
+			side = if rightDot > 0 then 1 else -1
+		end
+	end
+	hitSideFlip[target] = side
+
+	local resist = (target:GetAttribute("KnockbackResistance") :: number?) or 0
+	local intensity = math.clamp(1 - resist * 0.45, 0.55, 1.0)
+
+	local animName = "HitLight"
+	local duration = 0.28
+	if hitType == "Heavy" then
+		animName = "HitHeavy"
+		duration = 0.44
+	elseif hitType == "Launch" then
+		animName = "HitLaunch"
+		duration = 0.65
+	elseif hitType == "Slam" then
+		animName = "HitSlam"
+		duration = 0.62
+	end
+
+	activeActions[target] = {
+		Name = animName,
+		StartTime = os.clock(),
+		Duration = duration,
+		SideSign = side,
+		Intensity = intensity,
+	}
+end
+
+local function updateModelAnimation(model: Model, isDummy: boolean, now: number, dt: number): ()
+	local joints = getJoints(model)
+	local act = activeActions[model]
+	if act then
+		local p = (now - act.StartTime) / math.max(act.Duration, 0.05)
+		if p >= 1 then
+			activeActions[model] = nil
+			setFistTrails(model, false)
+			local restPose = if isDummy then computeDummyIdlePose(model, now) else computeLocomotionPose(model, now)
+			applyPose(joints, restPose, 1 - math.exp(-16 * dt))
+		else
+			applyPose(
+				joints,
+				computeActionPose(act.Name, p, now, act.SideSign, act.Intensity),
+				1 - math.exp(-34 * dt)
+			)
+		end
+	else
+		local restPose = if isDummy then computeDummyIdlePose(model, now) else computeLocomotionPose(model, now)
+		applyPose(joints, restPose, 1 - math.exp(-14 * dt))
+	end
+end
+
+function AnimationController.Init(): ()
+	RunService.RenderStepped:Connect(function(dt: number)
+		local now = os.clock()
+		local processed: { [Model]: boolean } = {}
+
+		local localChar = localPlayer.Character
+		if localChar and localChar.Parent then
+			processed[localChar] = true
+			updateModelAnimation(localChar, false, now, dt)
+		end
+
+		-- Cập nhật toàn bộ hình nhân để animation dính đòn và hồi phục mượt mà
+		local worldFolder = Workspace:FindFirstChild("World")
+		local dummiesFolder = if worldFolder then worldFolder:FindFirstChild("Dummies") else nil
+		if dummiesFolder then
+			for _, child in dummiesFolder:GetChildren() do
+				if child:IsA("Model") and child.Parent then
+					processed[child] = true
+					updateModelAnimation(child, true, now, dt)
+				end
+			end
+		end
+
+		for char, _act in activeActions do
+			if not char.Parent then
+				activeActions[char] = nil
+				cachedJoints[char] = nil
+				hitSideFlip[char] = nil
+				continue
+			end
+			if processed[char] then
+				continue
+			end
+			local isDummy = char:GetAttribute("IsDummy") == true
+			updateModelAnimation(char, isDummy, now, dt)
+		end
+	end)
+end
+
+return AnimationController
