@@ -9,6 +9,7 @@ local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
 local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
+local ChronoConfig = require(ReplicatedStorage.Shared.Config.ChronoConfig)
 
 local controllersFolder = script.Parent
 local CameraController = require(controllersFolder:WaitForChild("CameraController") :: ModuleScript)
@@ -138,6 +139,23 @@ local function refreshShopView(): ()
 			else
 				scalingSummaryLabel.Text = "Dạng người: hãy biến hình (phím 1-0 / T) để dùng chiêu alien."
 			end
+			return
+		end
+		if char and char:GetAttribute("ClassId") == "Chrono" then
+			local C: any = ChronoConfig
+			local c = C.Combo
+			local s = C.Skills
+			scalingSummaryLabel.Text = string.format(
+				"Scaling Hộ Vệ Thời Gian:\n• Combo: %d / %d / %d / %d  •  Q: %d/nhát\n• E: %d  •  R: %d  •  F: tích trữ x%.1f",
+				math.round(c[1].Damage + ad * c[1].AdRatio),
+				math.round(c[2].Damage + ad * c[2].AdRatio),
+				math.round(c[3].Damage + ad * c[3].AdRatio),
+				math.round(c[4].Damage + ad * c[4].AdRatio),
+				math.round(s.Q.Damage + ad * s.Q.AdRatio),
+				math.round(s.E.Damage + ad * s.E.AdRatio),
+				math.round(s.R.Damage + ad * s.R.AdRatio),
+				s.F.StoreMult
+			)
 			return
 		end
 		if char and char:GetAttribute("ClassId") == "Phantom" then

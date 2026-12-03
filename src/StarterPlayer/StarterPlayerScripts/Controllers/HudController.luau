@@ -10,6 +10,7 @@ local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
 local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
+local ChronoConfig = require(ReplicatedStorage.Shared.Config.ChronoConfig)
 local ManaConfig = require(ReplicatedStorage.Shared.Config.ManaConfig)
 
 local HudController = {}
@@ -638,6 +639,56 @@ function HudController.ApplyBrawlerLoadout(): ()
 	end
 	if hintBarLabel then
 		hintBarLabel.Text = "M1: Combo 4 đòn  •  Shift: Lướt  •  Q/E/R/F: Chiêu  •  Ctrl: Hiện chuột  •  G/B: Cửa hàng  •  M: Đổi nhân vật"
+	end
+	refreshTooltip()
+end
+
+function HudController.ApplyChronoLoadout(): ()
+	local C: any = ChronoConfig
+	HudController.SetClassInfo(C.ClassName, C.Color)
+	local hits = {}
+	for _, h in C.Combo do
+		table.insert(hits, { Name = h.Name, Damage = h.Damage, AdRatio = h.AdRatio })
+	end
+	setSlot("M1", {
+		Title = "Đấm Hộ Thể", FullName = "Liên Quyền Hộ Thể (Chuột trái)", KeyLabel = "M1", Color = Color3.fromRGB(235, 235, 245),
+		Desc = "Thực thể hộ vệ đấm combo 4 đòn cực nhanh, đòn cuối hất tung mạnh.",
+		Hits = hits,
+	})
+	setSlot("Dash", {
+		Title = "Lướt Thực Thể", FullName = C.Dash.Name, KeyLabel = "Shift", Color = Color3.fromRGB(115, 215, 255),
+		Desc = "Lướt nhanh theo hướng di chuyển.", Cooldown = C.Dash.Cooldown, DashCfg = C.Dash,
+		Extra = { string.format("Bất tử trong %.2fs khi lướt", C.Dash.IFrameDuration) },
+	})
+	local areas: any = {
+		Q = { Shape = "Line", Length = C.Skills.Q.Forward + C.Skills.Q.Box.Z / 2, Width = C.Skills.Q.Box.X },
+		E = { Shape = "Line", Length = C.Skills.E.Distance, Width = C.Skills.E.Width },
+		R = { Shape = "Line", Length = C.Skills.R.Range, Width = C.Skills.R.Width },
+		F = { Shape = "Circle", Radius = C.Skills.F.Radius },
+	}
+	for _, k in { "Q", "E", "R", "F" } do
+		local c = C.Skills[k]
+		local extra: { string }? = nil
+		if k == "Q" then
+			extra = { string.format("%d nhát trong %.1fs, nhát cuối x2 sát thương và hất tung", c.Hits, c.Duration) }
+		elseif k == "E" then
+			extra = { string.format("Bất tử %.1fs; kẻ trúng đòn chậm còn %d%% tốc độ trong %ds", c.IFrame, math.round(c.SlowMult * 100), c.SlowTime) }
+		elseif k == "R" then
+			extra = { string.format("Dồn lực %.1fs, xuyên mọi mục tiêu, choáng %.1fs", c.Windup, c.Stun) }
+		elseif k == "F" then
+			extra = {
+				string.format("Cầu thời gian bán kính %d, kéo dài %ds: mọi thực thể bị đóng băng (kể cả kẻ mới bước vào)", c.Radius, c.Duration),
+				string.format("Sát thương bạn gây ra được TÍCH TRỮ, hết giờ bùng nổ x%.1f", c.StoreMult),
+				string.format("LÃNH ĐỊA: không tốn năng lượng, hồi chiêu còn %d%%", math.round(c.DomainCooldownMult * 100)),
+			}
+		end
+		setSlot(k, {
+			Title = c.Name, KeyLabel = k, Color = c.Color, Desc = c.Subtitle, Cooldown = c.Cooldown,
+			Mana = ManaConfig.GetCost("Chrono", k, c), Skill = c, Extra = extra, Area = areas[k],
+		})
+	end
+	if hintBarLabel then
+		hintBarLabel.Text = "M1: Đấm liên hoàn  •  Shift: Lướt  •  Q: Loạt đấm  •  E: Bước thời gian  •  R: Đấm xuyên  •  F: Ngưng đọng thời gian  •  Ctrl: Hiện chuột  •  M: Đổi nhân vật"
 	end
 	refreshTooltip()
 end

@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local OmniAnimations = require(script.Parent:WaitForChild("OmniAnimations") :: ModuleScript)
 local GunslingerAnimations = require(script.Parent:WaitForChild("GunslingerAnimations") :: ModuleScript)
 local PhantomAnimations = require(script.Parent:WaitForChild("PhantomAnimations") :: ModuleScript)
+local ChronoAnimations = require(script.Parent:WaitForChild("ChronoAnimations") :: ModuleScript)
 
 local AnimationController = {}
 
@@ -116,6 +117,10 @@ local function computeLocomotionPose(character: Model, t: number): PoseOffsets
 	if gunPose then
 		return gunPose
 	end
+	local chronoPose = ChronoAnimations.ComputeLocomotion(character, t)
+	if chronoPose then
+		return chronoPose
+	end
 	local phantomPose = PhantomAnimations.ComputeLocomotion(character, t)
 	if phantomPose then
 		return phantomPose
@@ -211,6 +216,10 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 	local gunAction = GunslingerAnimations.ComputeAction(actionName, p, t, sideSign, intensity)
 	if gunAction then
 		return gunAction
+	end
+	local chronoAction = ChronoAnimations.ComputeAction(actionName, p, t, sideSign, intensity)
+	if chronoAction then
+		return chronoAction
 	end
 	local phantomAction = PhantomAnimations.ComputeAction(actionName, p, t, sideSign, intensity)
 	if phantomAction then
@@ -405,7 +414,50 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 	return ZERO_POSE
 end
 
-local function applyPose(joints: JointMap, target: PoseOffsets, alpha: number): ()
+----------------------------------------------------------------
+-- Tách khớp: vai/chân luôn hơi dạng ra để không dính vào thân / dính nhau
+----------------------------------------------------------------
+local SHOULDER_SPREAD = math.rad(10)
+local HIP_SPREAD = math.rad(8)
+
+local function separateLimbs(pose: PoseOffsets, extra: number): PoseOffsets
+	local s = SHOULDER_SPREAD
+	local h = HIP_SPREAD + math.rad(5) * extra
+	return {
+		Root = pose.Root,
+		Neck = pose.Neck,
+		LeftShoulder = pose.LeftShoulder * CFrame.Angles(0, 0, -s),
+		RightShoulder = pose.RightShoulder * CFrame.Angles(0, 0, s),
+		LeftHip = pose.LeftHip * CFrame.Angles(0, 0, -h),
+		RightHip = pose.RightHip * CFrame.Angles(0, 0, h),
+	}
+end
+
+----------------------------------------------------------------
+-- Phủ lên mọi đòn đánh/chiêu (kiểu Battlegrounds): bước chân, lao người, hạ trọng tâm, mở rộng chân khi ra đòn
+----------------------------------------------------------------
+local function combatOverlay(actionName: string, p: number, pose: PoseOffsets): (PoseOffsets, number)
+	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") then
+		return pose, 0
+	end
+	local b = math.sin(math.clamp(p, 0, 1) * math.pi)
+	-- Chân dẫn thay đổi theo số thứ tự đòn: đòn lẻ chân trái dẫn, đòn chẵn chân phải dẫn
+	local n = tonumber(string.match(actionName, "(%d+)$")) or 0
+	local lead = if n % 2 == 1 then 1 else -1
+	local leadX = math.rad(24) * b
+	local trailX = math.rad(-14) * b
+	return {
+		Root = CFrame.new(0, -0.14 * b, -0.22 * b) * CFrame.Angles(math.rad(5 * b), 0, 0) * pose.Root,
+		Neck = pose.Neck,
+		LeftShoulder = pose.LeftShoulder,
+		RightShoulder = pose.RightShoulder,
+		LeftHip = pose.LeftHip * CFrame.Angles(if lead == 1 then leadX else trailX, 0, 0),
+		RightHip = pose.RightHip * CFrame.Angles(if lead == 1 then trailX else leadX, 0, 0),
+	}, b
+end
+
+local function applyPose(joints: JointMap, target: PoseOffsets, alpha: number, stanceExtra: number?): ()
+	target = separateLimbs(target, stanceExtra or 0)
 	if joints.Root then
 		joints.Root.C0 = joints.Root.C0:Lerp(getBaseC0(joints.Root) * target.Root, alpha)
 	end
@@ -486,11 +538,9 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 			local restPose = if isDummy then computeDummyIdlePose(model, now) else computeLocomotionPose(model, now)
 			applyPose(joints, restPose, 1 - math.exp(-16 * dt))
 		else
-			applyPose(
-				joints,
-				computeActionPose(act.Name, p, now, act.SideSign, act.Intensity),
-				1 - math.exp(-34 * dt)
-			)
+			local basePose = computeActionPose(act.Name, p, now, act.SideSign, act.Intensity)
+			local finalPose, extra = combatOverlay(act.Name, p, basePose)
+			applyPose(joints, finalPose, 1 - math.exp(-34 * dt), extra)
 		end
 	else
 		local restPose = if isDummy then computeDummyIdlePose(model, now) else computeLocomotionPose(model, now)

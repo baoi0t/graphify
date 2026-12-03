@@ -12,6 +12,7 @@ local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local BrawlerConfig = require(ReplicatedStorage.Shared.Config.BrawlerConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
 local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
+local ChronoConfig = require(ReplicatedStorage.Shared.Config.ChronoConfig)
 local AlienMorph = require(ReplicatedStorage.Shared.Modules.AlienMorph)
 local CameraController = require(script.Parent:WaitForChild("CameraController"))
 
@@ -288,6 +289,16 @@ local function setupPhantomPreview(pv)
 	phantomPreview = { Model = model }
 end
 
+local chronoPreview = nil
+
+local function setupChronoPreview(pv)
+	local vp = makeViewport(pv, Vector3.new(0, 1.0, -10.5), Vector3.new(0, 0.5, 0), 38)
+	local model = AlienMorph.BuildRig("ChronoPreview")
+	AlienMorph.Apply(model, ChronoConfig.Look, true)
+	model.Parent = vp
+	chronoPreview = { Model = model }
+end
+
 local function setupGunslingerPreview(pv)
 	local vp = makeViewport(pv, Vector3.new(0, 1.0, -10.5), Vector3.new(0, 0.5, 0), 38)
 	local model = AlienMorph.BuildRig("GunslingerPreview")
@@ -303,6 +314,9 @@ local function onRender(dt)
 	local t = os.clock()
 	if phantomPreview then
 		phantomPreview.Model:PivotTo(CFrame.new(0, math.sin(t * 1.9) * 0.09, 0) * CFrame.Angles(0, t * 0.7, 0))
+	end
+	if chronoPreview then
+		chronoPreview.Model:PivotTo(CFrame.new(0, math.sin(t * 2.0) * 0.09, 0) * CFrame.Angles(0, t * 0.65, 0))
 	end
 	if gunslingerPreview then
 		gunslingerPreview.Model:PivotTo(CFrame.new(0, math.sin(t * 2.1) * 0.09, 0) * CFrame.Angles(0, t * 0.75, 0))
@@ -357,7 +371,7 @@ local function build()
 	}, gui)
 
 	local container = make("Frame", {
-		Size = UDim2.fromOffset(980, 570),
+		Size = UDim2.fromOffset(1230, 570),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
@@ -367,7 +381,7 @@ local function build()
 		local cam = Workspace.CurrentCamera
 		if cam then
 			local vp = cam.ViewportSize
-			scale.Scale = math.clamp(math.min(vp.X / 1040, vp.Y / 620), 0.45, 1.2)
+			scale.Scale = math.clamp(math.min(vp.X / 1290, vp.Y / 620), 0.45, 1.2)
 		end
 	end
 	updateScale()
@@ -464,7 +478,23 @@ local function build()
 		),
 	})
 
+	local CS = ChronoConfig.Skills
+	local _, pvC = buildCard(container, 990, {
+		ClassId = "Chrono", Color = ChronoConfig.Color, Name = ChronoConfig.ClassName, Role = "Cận chiến • Đấm liên hoàn • Ngưng đọng thời gian",
+		Desc = "Người điều khiển thực thể hộ vệ đấm như mưa, cô đọng thời gian của mọi thực thể trong vùng, tích trữ sát thương rồi bùng nổ khi thời gian chuyển động.",
+		Chips = {
+			string.format("Máu %d", ChronoConfig.MaxHealth),
+			string.format("AD %d", ChronoConfig.AD),
+			string.format("Tốc độ %d", ChronoConfig.WalkSpeed),
+		},
+		Skills = string.format(
+			"<font color='%s'><b>Q</b></font> %s   <font color='%s'><b>E</b></font> %s\n<font color='%s'><b>R</b></font> %s   <font color='%s'><b>F</b></font> %s",
+			hex(CS.Q.Color), CS.Q.Name, hex(CS.E.Color), CS.E.Name, hex(CS.R.Color), CS.R.Name, hex(CS.F.Color), CS.F.Name
+		),
+	})
+
 	setupBrawlerPreview(pvB)
+	setupChronoPreview(pvC)
 	setupOmniPreview(pvO, cardO)
 	setupGunslingerPreview(pvG)
 	setupPhantomPreview(pvP)
