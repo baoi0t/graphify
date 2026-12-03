@@ -73,11 +73,12 @@ local ChronoConfig = {
 		},
 		-- ĐẠI CHIÊU (SIGNATURE)
 		F = {
-			Key = "F", Name = "Thời Gian Ngưng Đọng", Subtitle = "Cô đọng thời gian trong cầu bán kính 60 suốt 5s: mọi thực thể bị đóng băng, sát thương lên chúng được tích trữ rồi bùng nổ x1.5 khi thời gian chuyển động lại",
+			Key = "F", Name = "Thời Gian Ngưng Đọng", Subtitle = "Cô đọng thời gian trong cầu bán kính 60 suốt 5s: mọi thực thể bị đóng băng, sát thương lên chúng được tích trữ rồi bùng nổ x1.5 khi thời gian chuyển động lại. Trong lãnh địa: dùng chiêu không tốn năng lượng, hồi chiêu nhanh gấp ~3 lần",
 			Kind = "Freeze", Cooldown = 35, Damage = 0, AdRatio = 0, ApRatio = 0, Mana = 90,
 			Color = C(255, 220, 110),
 			Radius = 60, Duration = 5, Windup = 0.6, StoreMult = 1.5, TickRate = 0.25,
 			MaxTargets = 40, FreezeProjectiles = true, SelfSpeedBonus = 0.2,
+			DomainFreeMana = true, DomainCooldownMult = 0.35, -- trong lãnh địa: không tốn mana, hồi chiêu còn 35%
 			MissCooldown = 6, MissRefund = 0.6,
 		},
 	},

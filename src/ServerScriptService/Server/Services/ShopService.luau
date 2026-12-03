@@ -10,6 +10,7 @@ local BagConfig = require(ReplicatedStorage.Shared.Config.BagConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
 local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
+local ChronoConfig = require(ReplicatedStorage.Shared.Config.ChronoConfig)
 
 export type ComputedStats = {
 	AD: number,
@@ -64,6 +65,16 @@ local function getBaseStats(player: Player): any
 			Haste = PhantomConfig.Haste,
 			Crit = PhantomConfig.Crit,
 			WalkSpeed = PhantomConfig.WalkSpeed,
+		}
+	end
+	if char and char:GetAttribute("ClassId") == ChronoConfig.ClassId then
+		return {
+			MaxHealth = ChronoConfig.MaxHealth,
+			AD = ChronoConfig.AD,
+			AP = ChronoConfig.AP,
+			Haste = ChronoConfig.Haste,
+			Crit = ChronoConfig.Crit,
+			WalkSpeed = ChronoConfig.WalkSpeed,
 		}
 	end
 	if char and char:GetAttribute("ClassId") == GunslingerConfig.ClassId then

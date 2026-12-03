@@ -9,6 +9,7 @@ local BrawlerConfig = require(ReplicatedStorage.Shared.Config.BrawlerConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
 local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
+local ChronoConfig = require(ReplicatedStorage.Shared.Config.ChronoConfig)
 local AlienMorph = require(ReplicatedStorage.Shared.Modules.AlienMorph)
 
 local CharacterService = {}
@@ -67,6 +68,17 @@ function CharacterService.SpawnCustomCharacter(player: Player, classIdOverride: 
 		maxHealth = PhantomConfig.MaxHealth
 		walkSpeed = PhantomConfig.WalkSpeed
 		jumpPower = PhantomConfig.JumpPower
+		local ok, omniService = pcall(require, script.Parent.OmniService)
+		if ok then
+			omniService.ResetPlayer(player)
+		end
+	elseif classId == ChronoConfig.ClassId then
+		-- Hộ Vệ Thời Gian: dựng rig bằng code (áo khoác trắng, tóc bạc, huy hiệu đồng hồ)
+		clone = AlienMorph.BuildRig(player.Name)
+		AlienMorph.Apply(clone, ChronoConfig.Look, false)
+		maxHealth = ChronoConfig.MaxHealth
+		walkSpeed = ChronoConfig.WalkSpeed
+		jumpPower = ChronoConfig.JumpPower
 		local ok, omniService = pcall(require, script.Parent.OmniService)
 		if ok then
 			omniService.ResetPlayer(player)

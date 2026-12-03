@@ -21,7 +21,14 @@
 
 ## Next Step
 - ĐÃ XONG (12-03 14:0x): ChronoConfig (Shared.Config, có Look/Combo/Dash/Skills Q Barrage/E Step/R Pierce/F Freeze; F: Radius60 Duration5 Windup0.6 StoreMult1.5 TickRate0.25) + ManaConfig (Chrono, GetCost)
-- CÒN ở bước (1): ManaService (thêm nhánh Chrono, tìm chỗ nhắc "Phantom") + ShopService.getBaseStats (Chrono: HP160 AD26 Speed18 Crit0.10). Sau đó (2) ChronoService (đọc PhantomService làm mẫu ctx/HandleAction)
+- BƯỚC (1) XONG (12-03 14:1x): ManaService.GetCost + ShopService.getBaseStats đã có nhánh Chrono
+- BƯỚC (2) XONG (12-03 14:2x, CHƯA PLAYTEST): Server.Services.ChronoService (HandleAction/ResetPlayer/Init(ctx), M1/Q/E/R/F). F: sau Windup 0.6s quét FindRadius mỗi 0.25s (cả kẻ mới vào vùng), freeze = Anchored + WalkSpeed/Jump 0 + AdjustSpeed(0) + ActionLockUntil+60 + attr ChFrozen; sát thương của Chrono lên mục tiêu đóng băng được TÍCH TRỮ (hàm deal nội bộ), hết 5s release → ctx.Deal(total x1.5). Attr: ChBusy, ChLastCombat, ChFrozen, ChSlowed. Lưu ý: sát thương từ người khác lên mục tiêu băng KHÔNG bị chặn (chỉ đòn của Chrono được tích trữ); chưa đóng băng projectile (FreezeProjectiles chưa làm)
+  - Effect server→client: ChPunch{Character,Step,Count,Origin,Heavy}, ChBarrage{Character,Duration,Hits,Origin}, ChStep{Character,From,To}, ChPierce{Phase=Windup/Fire,Character,Origin|From,To,Windup,Range}, ChFreeze{Phase=Start/Tick/Hit/Target/Release/End,Character,Radius,Duration,Windup,Position,Remaining,Target,Stored,Damage,Count}, ChBurst{Target,Damage}
+- ĐÃ XONG server (12-03 14:1x, chưa playtest) yêu cầu lãnh địa: ChDomain=true suốt giai đoạn đóng băng, gate() bỏ trừ mana, setCd() nhân DomainCooldownMult 0.35 (cả M1/Q/E/R), chặn bấm lại F khi đang trong lãnh địa. Hạn chế: cooldown ĐANG chạy lúc vào lãnh địa không bị rút ngắn; HUD cần nhãn "LÃNH ĐỊA" (làm ở bước HUD/VFX)
+- YÊU CẦU MỚI (12-03 14:10): trong LÃNH ĐỊA THỜI GIAN (F đang chạy) Chrono KHÔNG tốn mana và chiêu hồi nhanh hơn (config F: DomainFreeMana, DomainCooldownMult=0.35; attr ChDomain; ChronoService.gate/setCd) → ghi chú HUD: hiển thị mana không trừ
+- BƯỚC (3) XONG (12-03 14:2x): CharacterService (rig Chrono) + CombatService (require, dash, SelectCharacter, dispatch, Init) — chưa playtest
+- TIẾP: (4) ChronoVfx (+hook VfxController.HandleEffect), ChronoAnimations (+hook AnimationController locomotion/action, mẫu PhantomAnimations) → (5) HudController.ApplyChronoLoadout + OmniController nhánh Chrono + nhãn LÃNH ĐỊA (attr ChDomain) → (6) SelectController 5 thẻ + ShopController → (7) playtest
+- Lưu ý: script_grep bị trần 50 kết quả → dùng query hẹp (vd "PhantomService") hoặc script_read dải dòng
 
 ## Context / Constraints
 - Studio id (đổi mỗi lần mở lại Studio; luôn list_roblox_studios): b4422a71-d6c3-4a1c-be80-9c884893d437

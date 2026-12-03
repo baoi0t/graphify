@@ -9,6 +9,7 @@ local ManaConfig = require(ReplicatedStorage.Shared.Config.ManaConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
 local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
+local ChronoConfig = require(ReplicatedStorage.Shared.Config.ChronoConfig)
 
 local ManaService = {}
 
@@ -55,6 +56,9 @@ function ManaService.GetCost(character, key)
 	end
 	if classId == "Phantom" then
 		return ManaConfig.GetCost("Phantom", key, PhantomConfig.Skills[key])
+	end
+	if classId == "Chrono" then
+		return ManaConfig.GetCost("Chrono", key, ChronoConfig.Skills[key])
 	end
 	return ManaConfig.GetCost("Brawler", key, nil)
 end
