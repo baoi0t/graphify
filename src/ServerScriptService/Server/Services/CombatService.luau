@@ -9,11 +9,13 @@ local BrawlerConfig = require(ReplicatedStorage.Shared.Config.BrawlerConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
+local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
 local CombatUtils = require(ReplicatedStorage.Shared.Modules.CombatUtils)
 local ShopService = require(ServerScriptService.Server.Services.ShopService)
 local CharacterService = require(ServerScriptService.Server.Services.CharacterService)
 local OmniService = require(ServerScriptService.Server.Services.OmniService)
 local GunslingerService = require(ServerScriptService.Server.Services.GunslingerService)
+local PhantomService = require(ServerScriptService.Server.Services.PhantomService)
 local ManaService = require(ServerScriptService.Server.Services.ManaService)
 
 local CombatService = {}
@@ -441,6 +443,8 @@ local function handleDash(player: Player, character: Model, moveDir: Vector3?): 
 	local dashCfg = OmniService.GetDashConfig(character)
 	if classId == GunslingerConfig.ClassId then
 		dashCfg = GunslingerConfig.Dash
+	elseif classId == PhantomConfig.ClassId then
+		dashCfg = PhantomConfig.Dash
 	elseif classId ~= "Omni" then
 		dashCfg = BrawlerConfig.Dash
 	end
@@ -725,7 +729,7 @@ local function onCombatAction(player: Player, payload: any): ()
 
 	if payload.Action == "SelectCharacter" then
 		local classId = payload.ClassId
-		if classId ~= "Brawler" and classId ~= OmniConfig.ClassId and classId ~= GunslingerConfig.ClassId then
+		if classId ~= "Brawler" and classId ~= OmniConfig.ClassId and classId ~= GunslingerConfig.ClassId and classId ~= PhantomConfig.ClassId then
 			return
 		end
 		local t = os.clock()
@@ -748,6 +752,10 @@ local function onCombatAction(player: Player, payload: any): ()
 	end
 	if character:GetAttribute("ClassId") == GunslingerConfig.ClassId and payload.Action ~= "Dash" then
 		GunslingerService.HandleAction(player, character, payload)
+		return
+	end
+	if character:GetAttribute("ClassId") == PhantomConfig.ClassId and payload.Action ~= "Dash" then
+		PhantomService.HandleAction(player, character, payload)
 		return
 	end
 
@@ -809,6 +817,7 @@ function CombatService.Init(): ()
 	}
 	OmniService.Init(combatCtx)
 	GunslingerService.Init(combatCtx)
+	PhantomService.Init(combatCtx)
 	ManaService.Init(ShopService.GetPlayerStats)
 
 	combatActionRemote.OnServerEvent:Connect(onCombatAction)

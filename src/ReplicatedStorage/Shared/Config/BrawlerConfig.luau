@@ -135,7 +135,7 @@ local BrawlerConfig = {
 			Key = "F",
 			Name = "Chân Khí Bùng Nổ",
 			Subtitle = "Nova: 60 + 110% AD + 125% AP | Buff 8s",
-			Cooldown = 16.0,
+			Cooldown = 28.0,
 			Damage = 60,
 			AdRatio = 1.10,
 			ApRatio = 1.25,
@@ -150,6 +150,11 @@ local BrawlerConfig = {
 		SpeedBonus = 6,
 		BonusAD = 12,
 		BonusAP = 15,
+	},
+
+	Passive = {
+		Name = "Hỏa Ý Bất Diệt",
+		Desc = "Mỗi đòn đánh trúng tích 1 tầng Hỏa Ý (tối đa 5 tầng, duy trì 5s): mỗi tầng tăng 4% sát thương và +2% Hút Máu.",
 	},
 }
 

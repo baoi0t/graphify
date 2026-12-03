@@ -8,6 +8,7 @@ local BrawlerConfig = require(ReplicatedStorage.Shared.Config.BrawlerConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
+local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
 
 local controllersFolder = script.Parent
 local CameraController = require(controllersFolder:WaitForChild("CameraController") :: ModuleScript)
@@ -139,6 +140,23 @@ local function refreshShopView(): ()
 			end
 			return
 		end
+		if char and char:GetAttribute("ClassId") == "Phantom" then
+			local P: any = PhantomConfig
+			local c = P.Combo
+			local s = P.Skills
+			scalingSummaryLabel.Text = string.format(
+				"Scaling Bóng Ma:\n• Combo: %d / %d / %d (Phục Kích x%.1f)  •  E: %d\n• R: %d  •  F: %d/nhát, nhát cuối %d",
+				math.round(c[1].Damage + ad * c[1].AdRatio),
+				math.round(c[2].Damage + ad * c[2].AdRatio),
+				math.round(c[3].Damage + ad * c[3].AdRatio),
+				P.AmbushMult,
+				math.round(s.E.Damage + ad * s.E.AdRatio),
+				math.round(s.R.Damage + ad * s.R.AdRatio),
+				math.round(s.F.Damage + ad * s.F.AdRatio),
+				math.round(s.F.FinalDamage + ad * s.F.FinalAdRatio)
+			)
+			return
+		end
 		if char and char:GetAttribute("ClassId") == "Gunslinger" then
 			local G: any = GunslingerConfig
 			local s = G.Skills
@@ -176,6 +194,12 @@ function ShopController.SetOpen(open: boolean): ()
 		shopModal.Visible = open
 	end
 	if open then
+		local ok, SelectController = pcall(function()
+			return require(script.Parent:WaitForChild("SelectController") :: ModuleScript)
+		end)
+		if ok and SelectController and SelectController.IsOpen() then
+			SelectController.Close()
+		end
 		CameraController.SetCursorLocked(false)
 		shopActionRemote:FireServer({ Action = "RequestSync" })
 		refreshShopView()
@@ -203,19 +227,29 @@ local function buildShopUi(): ()
 	gui.Name = "BrawlerShopGui"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = true
-	gui.DisplayOrder = 20
+	gui.DisplayOrder = 60
 	gui.Parent = playerGui
 
 	shopModal = Instance.new("Frame")
 	shopModal.Name = "ShopModal"
 	shopModal.Size = UDim2.fromOffset(820, 520)
-	shopModal.Position = UDim2.fromScale(0.5, 0.5)
+	shopModal.Position = UDim2.fromScale(0.5, 0.54)
 	shopModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	shopModal.BackgroundColor3 = Color3.fromRGB(16, 19, 28)
 	shopModal.BackgroundTransparency = 0.04
 	shopModal.BorderSizePixel = 0
 	shopModal.Visible = false
 	shopModal.Parent = gui
+
+	local shopScale = Instance.new("UIScale")
+	shopScale.Parent = shopModal
+	local function updateShopScale()
+		local size = gui.AbsoluteSize
+		local fit = math.min(1, (size.X - 48) / 820, (size.Y - 120) / 520)
+		shopScale.Scale = math.max(fit, 0.45)
+	end
+	updateShopScale()
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateShopScale)
 
 	local modalCorner = Instance.new("UICorner")
 	modalCorner.CornerRadius = UDim.new(0, 14)

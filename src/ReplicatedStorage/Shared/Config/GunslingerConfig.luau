@@ -53,6 +53,11 @@ local GunslingerConfig = {
 	-- Dấu Tử Thần: mỗi phát trúng cộng 1 tầng, đại chiêu F tang sát thương theo số tầng
 	Marks = { Max = 5, Duration = 6 },
 
+	Passive = {
+		Name = "Bản Năng Xạ Thủ",
+		Desc = "Mỗi tầng Dấu Tử Thần trên mục tiêu giúp đòn bắn thường gây thêm 6% sát thương; hạ gục kẻ địch hồi lại 15% Mana.",
+	},
+
 	Dash = { Name = "Lăn Né Ngựa Hoang", Cooldown = 1.6, Speed = 64, Duration = 0.22, IFrameDuration = 0.26 },
 
 	Skills = {
@@ -77,10 +82,10 @@ local GunslingerConfig = {
 		-- ĐẠI CHIÊU (SIGNATURE)
 		F = {
 			Key = "F", Name = "Phán Quyết Giờ Ngọ", Subtitle = "Bấm F để ngắm: tự đưa tâm lên từng mục tiêu để khóa, rồi bấm F / chuột trái để xả đạn hủy diệt",
-			Kind = "Judgement", Cooldown = 28, Damage = 480, AdRatio = 3.5, ApRatio = 0, Mana = 80,
+			Kind = "Judgement", Cooldown = 38, Damage = 480, AdRatio = 3.5, ApRatio = 0, Mana = 80,
 			Color = C(255, 225, 120),
 			-- Chế độ ngắm: AimWindow giây để tự đưa tâm ngắm lên mục tiêu. Tâm ngắm nằm trên mục tiêu liên tục LockTime giây thì mục tiêu bị KHÓA
-			AimWindow = 6, AimWalkSpeed = 5, WindupReduction = 0.6, Range = 70, MaxTargets = 8,
+			AimWindow = 6, AimWalkSpeed = 5, WindupReduction = 0.6, Range = 400, MaxTargets = 8,
 			LockTime = 0.3, LockAngle = 2.5, LockRadius = 2.6, FireDelay = 0.45, TargetStagger = 0.12,
 			Rapid = { Shots = 6, Damage = 35, AdRatio = 0.6, Interval = 0.1 },
 			MarkBonus = 0.12, ExecuteBelow = 0.35, ExecuteBonus = 0.4,
@@ -103,6 +108,10 @@ GunslingerConfig.Look = {
 		D("Head", "Cyl", 0.16, 2.5, 2.5, 0, 0.68, 0, HAT, "Leather", false, 0, 0, 90),
 		D("Head", "Cyl", 0.95, 1.45, 1.45, 0, 1.12, 0, HAT, "Leather", false, 0, 0, 90),
 		D("Head", "Cyl", 0.22, 1.5, 1.5, 0, 0.86, 0, "A", "Metal", false, 0, 0, 90),
+		-- Khăn bịt mặt + 2 dải đuôi khăn bay phía sau đầu
+		D("Head", "Block", 1.15, 0.42, 1.15, 0, -0.26, -0.05, BANDANA, "Fabric"),
+		D("Head", "Block", 0.18, 0.75, 0.08, -0.18, -0.35, 0.65, BANDANA, "Fabric", false, 18, 0, -12),
+		D("Head", "Block", 0.18, 0.85, 0.08, 0.18, -0.4, 0.68, BANDANA, "Fabric", false, 22, 0, 12),
 		-- Khan quang co
 		D("Torso", "Block", 1.5, 0.32, 1.25, 0, 0.98, 0, BANDANA, "Fabric"),
 		-- Áo giốc da, sơ mi đỏ lộ ở giữa
@@ -117,7 +126,9 @@ GunslingerConfig.Look = {
 		D("Torso", "Block", 0.24, 2.2, 1.08, 0, 0, 0, LEATHER, "Leather", false, 0, 0, -35),
 		D("Torso", "Block", 0.14, 0.3, 0.12, -0.22, 0.28, -0.56, BRASS, "Metal", false, 0, 0, -35),
 		D("Torso", "Block", 0.14, 0.3, 0.12, 0.05, -0.02, -0.56, BRASS, "Metal", false, 0, 0, -35),
-		D("Torso", "Block", 0.36, 0.36, 0.1, 0.55, 0.55, -0.6, "G", "Metal", false, 0, 0, 45),
+		-- Huy hiệu cảnh sát phát sáng & tua poncho
+		D("Torso", "Block", 0.36, 0.36, 0.1, 0.55, 0.55, -0.6, "G", "Metal", true, 0, 0, 45),
+		D("Torso", "Block", 2.1, 0.14, 0.14, 0, -0.7, 0.62, "A", "Fabric", true, 8, 0, 0),
 		-- Gang tay da
 		D("Left Arm", "Block", 1.08, 0.5, 1.08, 0, -0.78, 0, LEATHER, "Leather"),
 		D("Right Arm", "Block", 1.08, 0.5, 1.08, 0, -0.78, 0, LEATHER, "Leather"),

@@ -238,6 +238,12 @@ function AlienMorph.Apply(model, def, preview)
 			else
 				part.Parent = folder
 				local w = Instance.new("Weld")
+				if d.Sway or d.N or ((d.P == "Torso" or d.P == "Head") and d.O and d.O.Z > 0.45) then
+					w.Name = "DynamicDecorWeld"
+					w:SetAttribute("SwayAmp", d.SwayAmp or (if d.N then 0.08 else 0.05))
+					w:SetAttribute("SwaySpeed", d.SwaySpeed or (if d.N then 3.2 else 2.4))
+					w:SetAttribute("Phase", (d.O and (d.O.X + d.O.Y) or 0) * 1.3)
+				end
 				w.Part0 = parent
 				w.Part1 = part
 				w.C0 = offset

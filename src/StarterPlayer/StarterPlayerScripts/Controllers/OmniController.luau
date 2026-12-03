@@ -198,6 +198,8 @@ local function applyLoadout(char)
 	if char:GetAttribute("ClassId") == "Omni" then
 		local id = char:GetAttribute("AlienId")
 		HudController.ApplyOmniLoadout(if id then OmniConfig.ById[id] else nil)
+	elseif char:GetAttribute("ClassId") == "Phantom" then
+		HudController.ApplyPhantomLoadout()
 	elseif char:GetAttribute("ClassId") == "Gunslinger" then
 		HudController.ApplyGunslingerLoadout()
 	else

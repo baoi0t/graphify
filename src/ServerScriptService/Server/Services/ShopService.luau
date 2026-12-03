@@ -9,6 +9,7 @@ local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local BagConfig = require(ReplicatedStorage.Shared.Config.BagConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
+local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
 
 export type ComputedStats = {
 	AD: number,
@@ -54,6 +55,16 @@ local function getBaseStats(player: Player): any
 		local b: any = if alienId then OmniConfig.ById[alienId] else nil
 		b = b or OmniConfig.BaseForm
 		return { MaxHealth = b.MaxHealth, AD = b.AD, AP = b.AP, Haste = b.Haste or 0, Crit = b.Crit or 0.05, WalkSpeed = b.WalkSpeed }
+	end
+	if char and char:GetAttribute("ClassId") == PhantomConfig.ClassId then
+		return {
+			MaxHealth = PhantomConfig.MaxHealth,
+			AD = PhantomConfig.AD,
+			AP = PhantomConfig.AP,
+			Haste = PhantomConfig.Haste,
+			Crit = PhantomConfig.Crit,
+			WalkSpeed = PhantomConfig.WalkSpeed,
+		}
 	end
 	if char and char:GetAttribute("ClassId") == GunslingerConfig.ClassId then
 		return {

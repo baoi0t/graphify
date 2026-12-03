@@ -38,7 +38,7 @@ type TabVisual = {
 local WINDOW_W = 800
 local WINDOW_H = 460
 local WINDOW_OFFSET_Y = 16 -- đẩy cửa sổ xuống một chút để không đè lên thanh menu Roblox
-local TOGGLE_KEY = Enum.KeyCode.I
+local TOGGLE_KEY = Enum.KeyCode.K
 local SELL_CONFIRM_SECONDS = 3
 local DEFAULT_HINT = "Bấm vào một ô để xem chi tiết. Mua thêm trang bị tại Thương Nhân [G] hoặc Cửa Hàng [B]."
 
@@ -652,7 +652,7 @@ local function buildUi(): ()
 		Font = Enum.Font.GothamBlack,
 		TextSize = 12,
 		TextColor3 = Color3.new(1, 1, 1),
-		Text = "Túi Đồ [I]",
+		Text = "Túi Đồ [K]",
 	}, gui)
 	addCorner(openBtn, 7)
 	openBtn.MouseButton1Click:Connect(function()
@@ -678,8 +678,8 @@ local function buildUi(): ()
 	local function updateFitScale(): ()
 		local size = gui.AbsoluteSize
 		-- Chừa chỗ cho thanh menu Roblox ở trên cùng (IgnoreGuiInset = true)
-		local fit = math.min(1, (size.X - 24) / WINDOW_W, (size.Y - 80) / WINDOW_H)
-		windowScale.Scale = math.max(fit, 0.5)
+		local fit = math.min(1, (size.X - 48) / WINDOW_W, (size.Y - 120) / WINDOW_H)
+		windowScale.Scale = math.max(fit, 0.45)
 	end
 	updateFitScale()
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateFitScale)
@@ -1099,15 +1099,17 @@ function InventoryController.Init(): ()
 	end)
 
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
-		if gameProcessed then
-			return
-		end
-		if input.KeyCode == TOGGLE_KEY then
+		if input.KeyCode == TOGGLE_KEY and not UserInputService:GetFocusedTextBox() then
 			-- Không mở túi đồ khi đang ở menu chọn nhân vật
 			if not SelectController.IsOpen() then
 				InventoryController.Toggle()
 			end
-		elseif input.KeyCode == Enum.KeyCode.M and isOpen then
+			return
+		end
+		if gameProcessed then
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.M and isOpen then
 			-- Phím M mở menu chọn nhân vật: đóng túi đồ nhưng không khóa chuột lại
 			InventoryController.SetOpen(false, true)
 		elseif input.KeyCode == Enum.KeyCode.B and isOpen then

@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local BrawlerConfig = require(ReplicatedStorage.Shared.Config.BrawlerConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
+local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
 local AlienMorph = require(ReplicatedStorage.Shared.Modules.AlienMorph)
 local CameraController = require(script.Parent:WaitForChild("CameraController"))
 
@@ -23,10 +24,11 @@ local onSelectCb = nil
 local brawlerPreview = nil
 local omniPreview = nil
 local gunslingerPreview = nil
+local phantomPreview = nil
 
 local BRAWLER_COLOR = Color3.fromRGB(255, 130, 45)
 local OMNI_COLOR = Color3.fromRGB(70, 255, 150)
-local CARD_W = 310
+local CARD_W = 235
 
 local function make(class, props, parent)
 	local inst = Instance.new(class)
@@ -80,7 +82,7 @@ local function buildCard(parent, x, info)
 	local stroke = make("UIStroke", { Color = info.Color, Thickness = 2, Transparency = 0.15 }, card)
 
 	local pv = make("Frame", {
-		Size = UDim2.new(1, -20, 0, 200),
+		Size = UDim2.new(1, -20, 0, 170),
 		Position = UDim2.fromOffset(10, 10),
 		BackgroundColor3 = Color3.fromRGB(10, 12, 20),
 		BorderSizePixel = 0,
@@ -94,30 +96,32 @@ local function buildCard(parent, x, info)
 
 	make("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 30),
-		Position = UDim2.fromOffset(12, 216),
+		Position = UDim2.fromOffset(12, 186),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBlack,
-		TextSize = 24,
+		TextSize = 20,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = info.Color,
 		Text = info.Name,
 	}, card)
 	make("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 18),
-		Position = UDim2.fromOffset(12, 246),
+		Size = UDim2.new(1, -24, 0, 28),
+		Position = UDim2.fromOffset(12, 212),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBold,
-		TextSize = 12,
+		TextSize = 11,
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Color3.fromRGB(170, 178, 200),
 		Text = info.Role,
 	}, card)
 	make("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 70),
-		Position = UDim2.fromOffset(12, 268),
+		Size = UDim2.new(1, -24, 0, 74),
+		Position = UDim2.fromOffset(12, 242),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.Gotham,
-		TextSize = 13,
+		TextSize = 12,
 		TextWrapped = true,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
@@ -129,7 +133,7 @@ local function buildCard(parent, x, info)
 	for i, chip in info.Chips do
 		local c = make("TextLabel", {
 			Size = UDim2.fromOffset((CARD_W - 40) / 3, 24),
-			Position = UDim2.fromOffset(12 + (i - 1) * ((CARD_W - 40) / 3 + 8), 342),
+			Position = UDim2.fromOffset(12 + (i - 1) * ((CARD_W - 40) / 3 + 8), 320),
 			BackgroundColor3 = Color3.fromRGB(28, 32, 48),
 			BorderSizePixel = 0,
 			Font = Enum.Font.GothamBold,
@@ -141,8 +145,8 @@ local function buildCard(parent, x, info)
 	end
 
 	make("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 40),
-		Position = UDim2.fromOffset(12, 372),
+		Size = UDim2.new(1, -24, 0, 62),
+		Position = UDim2.fromOffset(12, 350),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamMedium,
 		TextSize = 11,
@@ -276,6 +280,14 @@ local function showOmniForm(index)
 	end
 end
 
+local function setupPhantomPreview(pv)
+	local vp = makeViewport(pv, Vector3.new(0, 1.0, -10.5), Vector3.new(0, 0.5, 0), 38)
+	local model = AlienMorph.BuildRig("PhantomPreview")
+	AlienMorph.Apply(model, PhantomConfig.Look, true)
+	model.Parent = vp
+	phantomPreview = { Model = model }
+end
+
 local function setupGunslingerPreview(pv)
 	local vp = makeViewport(pv, Vector3.new(0, 1.0, -10.5), Vector3.new(0, 0.5, 0), 38)
 	local model = AlienMorph.BuildRig("GunslingerPreview")
@@ -289,6 +301,9 @@ local function onRender(dt)
 		return
 	end
 	local t = os.clock()
+	if phantomPreview then
+		phantomPreview.Model:PivotTo(CFrame.new(0, math.sin(t * 1.9) * 0.09, 0) * CFrame.Angles(0, t * 0.7, 0))
+	end
 	if gunslingerPreview then
 		gunslingerPreview.Model:PivotTo(CFrame.new(0, math.sin(t * 2.1) * 0.09, 0) * CFrame.Angles(0, t * 0.75, 0))
 	end
@@ -313,7 +328,7 @@ local function build()
 	if old then
 		old:Destroy()
 	end
-	gui = make("ScreenGui", { Name = "CharacterSelectGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 100 }, playerGui)
+	gui = make("ScreenGui", { Name = "CharacterSelectGui", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 100, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, playerGui)
 
 	openBtn = make("TextButton", {
 		Size = UDim2.fromOffset(150, 28),
@@ -332,13 +347,12 @@ local function build()
 		SelectController.Toggle()
 	end)
 
-	group = make("CanvasGroup", {
+	group = make("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromRGB(6, 8, 14),
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Visible = false,
-		GroupTransparency = 1,
 		ZIndex = 10,
 	}, gui)
 
@@ -413,7 +427,7 @@ local function build()
 	for _, a in OmniConfig.Aliens do
 		table.insert(names, string.format("<font color='%s'>%s</font>", hex(a.Color), a.Name))
 	end
-	local cardO, pvO = buildCard(container, 335, {
+	local cardO, pvO = buildCard(container, 255, {
 		ClassId = "Omni", Color = OMNI_COLOR, Name = OmniConfig.ClassName, Role = "Biến hình • 10 alien • Linh hoạt",
 		Desc = "Đeo Đồng Hồ Prism và biến thành 1 trong 10 alien (phím 1-0). Mỗi alien có 4 chiêu riêng, hiệu ứng và kiểu chiến đấu khác nhau.",
 		Chips = { "10 alien", string.format("%ds / lần biến", OmniConfig.FormDuration), "4 chiêu / alien" },
@@ -421,7 +435,7 @@ local function build()
 	})
 
 	local G = GunslingerConfig.Skills
-	local _, pvG = buildCard(container, 660, {
+	local _, pvG = buildCard(container, 500, {
 		ClassId = "Gunslinger", Color = GunslingerConfig.Color, Name = GunslingerConfig.ClassName, Role = "Tầm xa • Hitscan • Sát thương bùng nổ",
 		Desc = "Tay súng viễn tây: súng lục 6 viên, tích Dấu Tử Thần rồi kết liễu bằng đại chiêu Phán Quyết Giờ Ngọ với sát thương cực khủng.",
 		Chips = {
@@ -435,9 +449,25 @@ local function build()
 		),
 	})
 
+	local PS = PhantomConfig.Skills
+	local _, pvP = buildCard(container, 745, {
+		ClassId = "Phantom", Color = PhantomConfig.Color, Name = PhantomConfig.ClassName, Role = "Ám sát • Tàng hình • Cận chiến",
+		Desc = "Sát thủ bóng tối: ẩn thân khi đứng yên, ra đòn Phục Kích từ hư vô, hiện ra sau lưng kẻ địch và xóa sổ bằng Màn Đêm Tuyệt Đối.",
+		Chips = {
+			string.format("Máu %d", PhantomConfig.MaxHealth),
+			string.format("AD %d", PhantomConfig.AD),
+			string.format("Tốc độ %d", PhantomConfig.WalkSpeed),
+		},
+		Skills = string.format(
+			"<font color='%s'><b>Q</b></font> %s   <font color='%s'><b>E</b></font> %s\n<font color='%s'><b>R</b></font> %s   <font color='%s'><b>F</b></font> %s",
+			hex(PS.Q.Color), PS.Q.Name, hex(PS.E.Color), PS.E.Name, hex(PS.R.Color), PS.R.Name, hex(PS.F.Color), PS.F.Name
+		),
+	})
+
 	setupBrawlerPreview(pvB)
 	setupOmniPreview(pvO, cardO)
 	setupGunslingerPreview(pvG)
+	setupPhantomPreview(pvP)
 	showOmniForm(0)
 	RunService.RenderStepped:Connect(onRender)
 
@@ -461,9 +491,15 @@ function SelectController.Open()
 	if isOpen or not group then
 		return
 	end
+	local ok, ShopController = pcall(function()
+		return require(script.Parent:WaitForChild("ShopController") :: ModuleScript)
+	end)
+	if ok and ShopController and ShopController.IsOpen() then
+		ShopController.SetOpen(false)
+	end
 	isOpen = true
 	group.Visible = true
-	TweenService:Create(group, TweenInfo.new(0.25), { GroupTransparency = 0 }):Play()
+	TweenService:Create(group, TweenInfo.new(0.25), { BackgroundTransparency = 0.18 }):Play()
 	CameraController.SetCursorLocked(false)
 end
 
@@ -472,7 +508,7 @@ function SelectController.Close()
 		return
 	end
 	isOpen = false
-	local tw = TweenService:Create(group, TweenInfo.new(0.2), { GroupTransparency = 1 })
+	local tw = TweenService:Create(group, TweenInfo.new(0.2), { BackgroundTransparency = 1 })
 	tw:Play()
 	tw.Completed:Connect(function()
 		if not isOpen then

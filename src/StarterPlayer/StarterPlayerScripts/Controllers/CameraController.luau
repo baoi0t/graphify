@@ -467,14 +467,37 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 			aimParams.FilterDescendantsInstances = if vfxFolder then { character, vfxFolder } else { character }
 			local aimHit = Workspace:Raycast(camera.CFrame.Position, camera.CFrame.LookVector * 65, aimParams)
 			local hovered = false
+			local hoveredModel: Model? = nil
 			if aimHit and aimHit.Instance then
 				local model = aimHit.Instance:FindFirstAncestorOfClass("Model")
 				local hum = if model then model:FindFirstChildOfClass("Humanoid") else nil
 				if hum and hum.Health > 0 then
 					hovered = true
+					hoveredModel = model
 				end
 			end
 			targetHoverCallback(hovered)
+
+			-- Chỉ hiện thanh máu/tên enemy khi crosshair chạm hoặc đang trong giao tranh (mất máu)
+			local function updateEnemyBillboards(container: Instance)
+				for _, child in container:GetChildren() do
+					if child:IsA("Model") and child ~= character then
+						local hum = child:FindFirstChildOfClass("Humanoid")
+						if hum then
+							local inCombat = hum.Health > 0 and hum.Health < hum.MaxHealth
+							local show = (child == hoveredModel) or inCombat
+							for _, desc in child:GetDescendants() do
+								if desc:IsA("BillboardGui") then
+									desc.Enabled = show
+								end
+							end
+						end
+					elseif child:IsA("Folder") and (child.Name == "Dummies" or child.Name == "Enemies" or child.Name == "NPCs") then
+						updateEnemyBillboards(child)
+					end
+				end
+			end
+			updateEnemyBillboards(Workspace)
 		end
 	end)
 end

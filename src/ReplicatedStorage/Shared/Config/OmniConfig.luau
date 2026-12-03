@@ -115,6 +115,11 @@ local OmniConfig = {
 	SwitchCooldown = 1.5,
 	ComboResetTime = 1.25,
 
+	Passive = {
+		Name = "Thích Nghi Prism",
+		Desc = "Khi biến hình sang dạng Alien mới, hồi ngay 12% Máu tối đa và nhận 15% Tốc độ di chuyển trong 3s.",
+	},
+
 	-- Dạng người (chưa biến hình)
 	BaseForm = {
 		Name = "Thợ Săn Prism",
@@ -145,6 +150,11 @@ local OmniConfig = {
 		Decor = {
 			D("Head", "Block", 1.34, 0.4, 1.34, 0, 0.55, 0.05, C(38, 26, 20), "SmoothPlastic"),
 			D("Head", "Block", 1.34, 0.8, 0.3, 0, 0.25, 0.62, C(38, 26, 20), "SmoothPlastic"),
+			-- Khăn bó trán + 2 dải đuôi khăn & đuôi tóc buộc sau đầu
+			D("Head", "Block", 1.36, 0.22, 1.36, 0, 0.32, 0, "A", "Fabric", false),
+			D("Head", "Block", 0.16, 0.8, 0.08, -0.2, 0.05, 0.72, "A", "Fabric", false, 22, 0, -14),
+			D("Head", "Block", 0.16, 0.9, 0.08, 0.2, 0.0, 0.74, "A", "Fabric", false, 26, 0, 14),
+			D("Head", "Block", 0.36, 0.75, 0.28, 0, 0.15, 0.8, C(38, 26, 20), "SmoothPlastic", false, 18, 0, 0),
 			D("Torso", "Block", 0.18, 2.0, 0.12, -0.55, 0, -0.5, "A", nil, true),
 			D("Torso", "Block", 0.18, 2.0, 0.12, 0.55, 0, -0.5, "A", nil, true),
 			D("Torso", "Block", 2.05, 0.22, 1.05, 0, -0.9, 0, C(20, 20, 24), "Metal"),
@@ -209,7 +219,8 @@ A[1] = {
 			Distance = 30, Duration = 0.28, Width = 7, Knock = 34, KnockUp = 14, Stun = 0.5,
 			Trail = { Radius = 3.8, Duration = 3, Tick = 0.5, Damage = 5, ApRatio = 0.08 }, Dot = { Dps = 6, Duration = 2 },
 		}),
-		F = S("F", "Núi Lửa Thức Tỉnh", "Nova dung nham + vùng lửa 5s + cường hóa", "Nova", 20, 55, 1.0, 1.1, 0, C(255, 215, 90), 0.8, {
+		F = S("F", "Núi Lửa Thức Tỉnh", "Nova dung nham + vùng lửa 5s + cường hóa (Cần: 3 đòn đánh / 2 chiêu Lửa)", "Nova", 30, 75, 1.2, 1.3, 0, C(255, 215, 90), 0.8, {
+			UltReq = "Tích đủ 3 đòn đánh trúng hoặc dùng 2 chiêu Lửa",
 			Radius = 24, Delay = 0.5, Knock = 72, KnockUp = 36, Stun = 0.9,
 			Zone = { Radius = 18, Duration = 5, Tick = 0.5, Damage = 9, ApRatio = 0.1 },
 			Buff = { Duration = 6, AD = 10, AP = 14, Speed = 4 }, Dot = { Dps = 8, Duration = 3 },
@@ -265,7 +276,8 @@ A[2] = {
 			Duration = 7, DamageReduction = 0.55, KnockResist = 0.9, AD = 10,
 			Nova = { Radius = 10, Knock = 34, KnockUp = 14, Stun = 0.4 },
 		}),
-		F = S("F", "Đại Địa Chấn", "Nhảy dập đất, AoE rộng, choáng 1.2s", "Slam", 22, 70, 1.2, 0, 0.12, C(255, 205, 100), 0.9, {
+		F = S("F", "Đại Địa Chấn", "Nhảy dập đất, AoE rộng, choáng 1.5s (Cần: chịu đòn hoặc 3 đòn M1)", "Slam", 32, 88, 1.35, 0, 0.16, C(255, 205, 100), 0.9, {
+			UltReq = "Chịu sát thương hoặc tích đủ 3 đòn M1",
 			Dist = 14, Radius = 24, Knock = 64, KnockUp = 40, Stun = 1.2, Rings = 3,
 		}),
 	},
@@ -319,7 +331,8 @@ A[3] = {
 			Radius = 17, Delay = 0.25, Knock = 30, KnockUp = 12, Stun = 1.0,
 			Zone = { Radius = 17, Duration = 3, Tick = 0.5, Damage = 6, ApRatio = 0.15 },
 		}),
-		F = S("F", "Thiên Lôi Giáng", "12 tia sét giáng xuống + tăng tốc", "Storm", 20, 28, 0.4, 0.6, 0, C(190, 245, 255), 0.7, {
+		F = S("F", "Thiên Lôi Giáng", "12 tia sét giáng xuống + tăng tốc (Cần: 4 đòn đánh / chiêu Điện)", "Storm", 30, 36, 0.55, 0.75, 0, C(190, 245, 255), 0.7, {
+			UltReq = "Tích đủ 4 đòn đánh hoặc chiêu Điện để nạp quá tải",
 			CenterSelf = true, Radius = 26, Count = 12, Duration = 2.4, StrikeRadius = 6, StrikeDelay = 0.35, Stun = 0.4, Knock = 22, KnockUp = 18,
 			Buff = { Duration = 6, Speed = 6 },
 		}),
@@ -374,7 +387,8 @@ A[4] = {
 			Slow = { Amount = 0.5, Duration = 3 },
 			Trail = { Radius = 3.5, Duration = 4, Tick = 0.5, Damage = 4, ApRatio = 0.06, Slow = 0.5 },
 		}),
-		F = S("F", "Bão Tuyết Vĩnh Cửu", "Bão tuyết 6s làm chậm 55%", "Zone", 22, 40, 0.6, 0.9, 0, C(235, 252, 255), 0.7, {
+		F = S("F", "Bão Tuyết Vĩnh Cửu", "Bão tuyết 6s làm chậm 55% (Cần: mục tiêu bị Làm Chậm hoặc 3 đòn M1)", "Zone", 32, 52, 0.75, 1.1, 0, C(235, 252, 255), 0.7, {
+			UltReq = "Mục tiêu đang bị Làm Chậm/Đóng Băng hoặc tích 3 đòn M1",
 			Distance = 16, Windup = 0.3,
 			Zone = { Radius = 17, Duration = 6, Tick = 0.5, Damage = 14, AdRatio = 0.1, ApRatio = 0.3, Slow = 0.55 },
 			Blast = { Radius = 17, Stun = 0.9, Knock = 30, KnockUp = 18 },
@@ -426,7 +440,8 @@ A[5] = {
 		R = S("R", "Siêu Tốc Liên Hoàn", "Dịch chuyển chém 4 mục tiêu", "Rush", 11, 16, 0.45, 0.2, 0, C(140, 250, 200), 1.0, {
 			Hits = 4, Range = 26, Interval = 0.17, Knock = 12, KnockUp = 14, Stun = 0.25,
 		}),
-		F = S("F", "Mắt Bão", "Tăng tốc đánh +67%, sát thương +20%, 8s, hồi năng lượng", "Buff", 18, 30, 0.6, 0, 0, C(255, 255, 255), 0.7, {
+		F = S("F", "Mắt Bão", "Tăng tốc đánh +67%, sát thương +25%, 8s (Cần: Lướt hoặc 4 đòn đánh)", "Buff", 28, 40, 0.75, 0, 0, C(255, 255, 255), 0.7, {
+			UltReq = "Di chuyển/Lướt hoặc tích đủ 4 đòn đánh trúng",
 			Duration = 8, Speed = 12, M1Speed = 0.6, DamageMult = 1.2, AD = 8, Haste = 20, Mana = 20,
 			Nova = { Radius = 14, Knock = 40, KnockUp = 30, Stun = 0.4 },
 		}),
@@ -483,7 +498,8 @@ A[6] = {
 			Zone = { Radius = 13, Duration = 6, Tick = 0.5, Damage = 10, AdRatio = 0.1, ApRatio = 0.22, Slow = 0.4 },
 			Blast = { Radius = 13, Stun = 0.5, Knock = 14, KnockUp = 10 },
 		}),
-		F = S("F", "Đột Biến Độc Tố", "Hào quang độc 9s + hút máu 15%", "Buff", 20, 40, 0.7, 0.7, 0, C(190, 255, 90), 0.7, {
+		F = S("F", "Đột Biến Độc Tố", "Hào quang độc 9s + hút máu 18% (Cần: mục tiêu trúng Độc hoặc 3 đòn đánh)", "Buff", 30, 52, 0.85, 0.85, 0, C(190, 255, 90), 0.7, {
+			UltReq = "Mục tiêu đang trúng Độc hoặc tích đủ 3 đòn đánh",
 			Duration = 9, AD = 10, AP = 18, Lifesteal = 0.15,
 			Aura = { Radius = 12, Tick = 0.5, Damage = 7, ApRatio = 0.12, Slow = 0.3 },
 			Nova = { Radius = 14, Knock = 40, KnockUp = 22, Stun = 0.5 },
@@ -533,7 +549,8 @@ A[7] = {
 			Zone = { Radius = 14, Duration = 5, Tick = 0.5, Damage = 11, AdRatio = 0.1, ApRatio = 0.25, Slow = 0.5, Pull = 14 },
 			Blast = { Radius = 14, Stun = 0.4, Knock = 0, KnockUp = 10 },
 		}),
-		F = S("F", "Sụp Đổ Vũ Trụ", "Hút mọi thứ vào tâm rồi nổ tung", "Pull", 22, 60, 0.7, 1.0, 0, C(235, 200, 255), 1.6, {
+		F = S("F", "Sụp Đổ Vũ Trụ", "Hút mọi thứ vào tâm rồi nổ tung (Cần: 3 đòn đánh hoặc chiêu Hút/Đẩy)", "Pull", 32, 78, 0.9, 1.25, 0, C(235, 200, 255), 1.6, {
+			UltReq = "Tích đủ 3 đòn đánh hoặc dùng chiêu Hút/Đẩy trước",
 			Radius = 26, Duration = 1.3, PullSpeed = 38, Final = { Radius = 14, Knock = 60, KnockUp = 40, Stun = 1.2 },
 		}),
 	},
@@ -583,7 +600,8 @@ A[8] = {
 		R = S("R", "Phân Thân Nổ", "2 phân thân lao tới rồi tự nổ", "Projectile", 10, 24, 0.5, 0.45, 0, C(150, 100, 255), 0.5, {
 			Count = 2, Spread = 24, Speed = 34, Range = 36, Radius = 2.0, Explode = 8, Size = 2.4, Shape = "Clone", Ground = true, Knock = 30, KnockUp = 20, Stun = 0.5,
 		}),
-		F = S("F", "Vũ Điệu Hư Ảnh", "Tàng hình, đánh nhanh, sát thương +25%", "Buff", 18, 26, 0.5, 0, 0, C(240, 235, 255), 0.7, {
+		F = S("F", "Vũ Điệu Hư Ảnh", "Tàng hình, đánh nhanh, sát thương +30% (Cần: đánh sau lưng hoặc 3 đòn M1)", "Buff", 28, 36, 0.7, 0, 0, C(240, 235, 255), 0.7, {
+			UltReq = "Đánh trúng từ sau lưng hoặc tích đủ 3 đòn M1",
 			Duration = 7, Invis = 0.7, AD = 10, M1Speed = 0.55, Speed = 8, DamageMult = 1.25,
 			Nova = { Radius = 12, Knock = 28, KnockUp = 24, Stun = 0.3 },
 		}),
@@ -635,7 +653,8 @@ A[9] = {
 			Zone = { Radius = 12, Duration = 4, Tick = 0.4, Damage = 8, ApRatio = 0.1, Slow = 0.35, Pull = 16 },
 			Blast = { Radius = 12, Stun = 0.3, Knock = 0, KnockUp = 16 },
 		}),
-		F = S("F", "Thủy Triều Dâng", "Triều dâng 6s: sát thương + hồi máu & năng lượng", "Zone", 22, 40, 0.5, 0.8, 0, C(190, 245, 255), 0.8, {
+		F = S("F", "Thủy Triều Dâng", "Triều dâng 6s: sát thương + hồi máu & năng lượng (Cần: hồi phục hoặc 3 đòn đánh)", "Zone", 32, 52, 0.65, 1.0, 0, C(190, 245, 255), 0.8, {
+			UltReq = "Hồi phục hoặc tích đủ 3 đòn đánh trúng",
 			CenterSelf = true, Windup = 0.35,
 			Zone = { Radius = 22, Duration = 6, Tick = 0.5, Damage = 12, AdRatio = 0.1, ApRatio = 0.28, Slow = 0.35, Heal = 8, Mana = 2.5 },
 			Blast = { Radius = 22, Stun = 0.5, Knock = 40, KnockUp = 30 },
@@ -692,7 +711,8 @@ A[10] = {
 			Aura = { Radius = 9, Tick = 0.5, Damage = 6, ApRatio = 0.15 },
 			Nova = { Radius = 12, Knock = 30, KnockUp = 16, Stun = 0.3 },
 		}),
-		F = S("F", "Đại Bùng Nổ Vũ Trụ", "Siêu tân tinh bán kính 28, choáng 1.4s", "Nova", 24, 75, 0.8, 1.2, 0, C(255, 240, 180), 1.4, {
+		F = S("F", "Đại Bùng Nổ Vũ Trụ", "Siêu tân tinh bán kính 28, choáng 1.5s (Cần: 4 đòn đánh / chiêu Vũ Trụ)", "Nova", 35, 95, 1.0, 1.45, 0, C(255, 240, 180), 1.4, {
+			UltReq = "Tích đủ 4 đòn đánh hoặc chiêu Vũ Trụ để mở Tinh Tú",
 			Radius = 28, Delay = 0.9, Knock = 80, KnockUp = 42, Stun = 1.4,
 		}),
 	},

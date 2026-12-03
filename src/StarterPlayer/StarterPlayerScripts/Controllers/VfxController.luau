@@ -10,6 +10,7 @@ local AnimationController = require(controllersFolder:WaitForChild("AnimationCon
 local CameraController = require(controllersFolder:WaitForChild("CameraController") :: ModuleScript)
 local OmniVfx = require(controllersFolder:WaitForChild("OmniVfx") :: ModuleScript)
 local GunslingerVfx = require(controllersFolder:WaitForChild("GunslingerVfx") :: ModuleScript)
+local PhantomVfx = require(controllersFolder:WaitForChild("PhantomVfx") :: ModuleScript)
 
 local VfxController = {}
 
@@ -194,6 +195,9 @@ function VfxController.HandleEffect(data: any): ()
 		return
 	end
 	if GunslingerVfx.HandleEffect(data) then
+		return
+	end
+	if PhantomVfx.HandleEffect(data) then
 		return
 	end
 	if effectType == "AttackAnim" then

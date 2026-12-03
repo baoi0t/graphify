@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local OmniAnimations = require(script.Parent:WaitForChild("OmniAnimations") :: ModuleScript)
 local GunslingerAnimations = require(script.Parent:WaitForChild("GunslingerAnimations") :: ModuleScript)
+local PhantomAnimations = require(script.Parent:WaitForChild("PhantomAnimations") :: ModuleScript)
 
 local AnimationController = {}
 
@@ -115,6 +116,10 @@ local function computeLocomotionPose(character: Model, t: number): PoseOffsets
 	if gunPose then
 		return gunPose
 	end
+	local phantomPose = PhantomAnimations.ComputeLocomotion(character, t)
+	if phantomPose then
+		return phantomPose
+	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	local root = character:FindFirstChild("HumanoidRootPart")
 	if not humanoid or not root or not root:IsA("BasePart") then
@@ -154,24 +159,24 @@ local function computeLocomotionPose(character: Model, t: number): PoseOffsets
 		local bounce = math.abs(math.cos(t * freq)) * 0.18 * stride
 
 		return {
-			Root = CFrame.new(0, bounce, 0) * CFrame.Angles(math.rad(14 * stride), math.rad(swing * 8), 0),
-			Neck = CFrame.Angles(math.rad(-10 * stride), math.rad(-swing * 6), 0),
-			LeftShoulder = CFrame.Angles(math.rad(-swing * 48 * stride + 22), 0, math.rad(-14)),
-			RightShoulder = CFrame.Angles(math.rad(swing * 48 * stride + 22), 0, math.rad(14)),
-			LeftHip = CFrame.Angles(math.rad(swing * 48 * stride), 0, 0),
-			RightHip = CFrame.Angles(math.rad(-swing * 48 * stride), 0, 0),
+			Root = CFrame.new(0, bounce, 0) * CFrame.Angles(math.rad(18 * stride), math.rad(swing * 12), math.rad(swing * 4)),
+			Neck = CFrame.Angles(math.rad(-14 * stride), math.rad(-swing * 9), 0),
+			LeftShoulder = CFrame.new(-0.12, 0.06, -0.32 * swing * stride) * CFrame.Angles(math.rad(-swing * 56 * stride + 28), math.rad(swing * 12), math.rad(-18)),
+			RightShoulder = CFrame.new(0.12, 0.06, 0.32 * swing * stride) * CFrame.Angles(math.rad(swing * 56 * stride + 28), math.rad(-swing * 12), math.rad(18)),
+			LeftHip = CFrame.new(-0.06, 0.14 * math.max(0, swing) * stride, -0.28 * swing * stride) * CFrame.Angles(math.rad(swing * 58 * stride), 0, math.rad(-4)),
+			RightHip = CFrame.new(0.06, 0.14 * math.max(0, -swing) * stride, 0.28 * swing * stride) * CFrame.Angles(math.rad(-swing * 58 * stride), 0, math.rad(4)),
 		}
 	end
 
-	-- Thế thủ Võ Sư (Idle Combat Stance)
+	-- Thế thủ Võ Sư (Idle Combat Stance - tách khớp nhẹ kiểu Battlegrounds)
 	local breath = math.sin(t * 3.0)
 	return {
 		Root = CFrame.new(0, breath * 0.06, 0) * CFrame.Angles(math.rad(4), math.rad(-18), 0),
 		Neck = CFrame.Angles(math.rad(-4 + breath * 2), math.rad(16), 0),
-		LeftShoulder = CFrame.Angles(math.rad(72 + breath * 4), math.rad(-18), math.rad(-16)),
-		RightShoulder = CFrame.Angles(math.rad(56 + breath * 4), math.rad(20), math.rad(18)),
-		LeftHip = CFrame.Angles(math.rad(-10), math.rad(-10), math.rad(-5)),
-		RightHip = CFrame.Angles(math.rad(14), math.rad(10), math.rad(5)),
+		LeftShoulder = CFrame.new(0.15, 0.1 + breath * 0.03, -0.32) * CFrame.Angles(math.rad(72 + breath * 4), math.rad(-18), math.rad(-16)),
+		RightShoulder = CFrame.new(-0.1, 0.05 + breath * 0.03, 0.22) * CFrame.Angles(math.rad(56 + breath * 4), math.rad(20), math.rad(18)),
+		LeftHip = CFrame.new(-0.08, 0.04, -0.15) * CFrame.Angles(math.rad(-10), math.rad(-10), math.rad(-5)),
+		RightHip = CFrame.new(0.08, -0.02, 0.15) * CFrame.Angles(math.rad(14), math.rad(10), math.rad(5)),
 	}
 end
 
@@ -206,6 +211,10 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 	local gunAction = GunslingerAnimations.ComputeAction(actionName, p, t, sideSign, intensity)
 	if gunAction then
 		return gunAction
+	end
+	local phantomAction = PhantomAnimations.ComputeAction(actionName, p, t, sideSign, intensity)
+	if phantomAction then
+		return phantomAction
 	end
 	-- Phản ứng dính đòn của hình nhân / mục tiêu
 	if actionName == "HitLight" then
@@ -485,7 +494,29 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 		end
 	else
 		local restPose = if isDummy then computeDummyIdlePose(model, now) else computeLocomotionPose(model, now)
-		applyPose(joints, restPose, 1 - math.exp(-14 * dt))
+		applyPose(joints, restPose, 1 - math.exp(-10 * dt))
+	end
+
+	-- Chuyển động mềm mại + phản ứng theo tốc độ di chuyển cho phụ kiện (đuôi áo choàng, khăn bó trán, đuôi tóc)
+	local rootPart = model:FindFirstChild("HumanoidRootPart")
+	local vel = if rootPart and rootPart:IsA("BasePart") then rootPart.AssemblyLinearVelocity else Vector3.zero
+	local horizSpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+	local speedFactor = math.clamp(horizSpeed / 18, 0, 1.8)
+	local vertFactor = math.clamp(-vel.Y / 35, -0.35, 0.45)
+
+	for _, desc in model:GetDescendants() do
+		if desc:IsA("Weld") and desc.Name == "DynamicDecorWeld" then
+			local baseC0 = getBaseC0(desc :: any)
+			local swayAmp = (desc:GetAttribute("SwayAmp") :: number?) or 0.06
+			local swaySpeed = (desc:GetAttribute("SwaySpeed") :: number?) or 2.6
+			local phase = (desc:GetAttribute("Phase") :: number?) or 0
+			local dynSpeed = swaySpeed * (1 + speedFactor * 1.4)
+			local dynAmp = swayAmp * (1 + speedFactor * 1.6)
+			local angle = math.sin(now * dynSpeed + phase) * dynAmp
+			local trailAngle = speedFactor * 0.28 + vertFactor
+			local bob = math.cos(now * dynSpeed * 0.85 + phase) * (dynAmp * 0.3)
+			desc.C0 = baseC0 * CFrame.new(0, bob, 0) * CFrame.Angles(angle + trailAngle, angle * 0.45, 0)
+		end
 	end
 end
 

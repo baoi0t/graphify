@@ -517,6 +517,20 @@ local function createOverlay(st)
 	title.Parent = sg
 	tw(title, 0.6, { TextTransparency = 0 })
 
+	local hint = Instance.new("TextLabel")
+	hint.AnchorPoint = Vector2.new(0.5, 1)
+	hint.Position = UDim2.new(0.5, 0, 0.9, -80)
+	hint.Size = UDim2.fromOffset(900, 30)
+	hint.BackgroundTransparency = 1
+	hint.Font = Enum.Font.GothamBlack
+	hint.TextSize = 20
+	hint.TextColor3 = PALE
+	hint.TextStrokeColor3 = Color3.fromRGB(40, 15, 0)
+	hint.TextStrokeTransparency = 0.3
+	hint.Text = ""
+	hint.Parent = sg
+	st.Hint = hint
+
 	st.Gui, st.Dim, st.Top, st.Bottom, st.Title = sg, dim, top, bottom, title
 end
 
@@ -606,7 +620,7 @@ function GunslingerVfx.Judgement(data)
 	local root = charRoot(char)
 	local localChar = isLocal(char)
 
-	if phase == "Windup" then
+	if phase == "Aim" then
 		if not root then
 			return
 		end
@@ -614,7 +628,8 @@ function GunslingerVfx.Judgement(data)
 		local st = { Reticles = {}, Token = os.clock() }
 		judge[char] = st
 		local dur = data.Duration or 1.5
-		local range = data.Range or 70
+		-- Tầm thật rất xa (400); vòng/chữ thập trên mặt đất chỉ vẽ tối đa 120 studs cho gọn
+		local range = math.min(data.Range or 70, 120)
 		local aim = if typeof(data.Aim) == "Vector3" then data.Aim else root.CFrame.LookVector
 		AnimationController.PlayAction(char, "G_Judge", dur + 0.1)
 
@@ -631,7 +646,7 @@ function GunslingerVfx.Judgement(data)
 		-- Mặt trời hoàng hôn phía trước
 		local sunPos = root.Position + aim * 140 + V3(0, 34, 0)
 		local sun = part(V3(50, 50, 50), CF(sunPos), Color3.fromRGB(255, 170, 60), BALL, 0.85)
-		tw(sun, dur, { Transparency = 0.2, Size = V3(110, 110, 110) })
+		tw(sun, 1.2, { Transparency = 0.2, Size = V3(110, 110, 110) })
 		st.Sun = sun
 		Debris:AddItem(sun, dur + 6)
 
@@ -648,6 +663,14 @@ function GunslingerVfx.Judgement(data)
 
 		if localChar then
 			createOverlay(st)
+			st.Count, st.Max = 0, data.Max or 8
+			local endsAt = os.clock() + dur
+			task.spawn(function()
+				while judge[char] == st and not st.Firing and st.Hint and st.Hint.Parent do
+					st.Hint.Text = string.format("Đưa tâm ngắm lên mục tiêu để KHÓA (%d/%d)   •   F / Chuột trái: XẢ ĐẠN   •   %.1fs", st.Count or 0, st.Max, math.max(0, endsAt - os.clock()))
+					task.wait(0.1)
+				end
+			end)
 			local cc = Instance.new("ColorCorrectionEffect")
 			cc.Name = "GsJudgementCC"
 			cc.Parent = Lighting
@@ -662,20 +685,42 @@ function GunslingerVfx.Judgement(data)
 			end
 		end)
 
-	elseif phase == "Lock" then
+	elseif phase == "Locked" then
+		-- Một mục tiêu vừa bị khóa bởi tâm ngắm
+		local st = judge[char]
+		local t = data.Target
+		if st and typeof(t) == "Instance" and t.Parent then
+			local g = reticle(t, 10)
+			if g then
+				table.insert(st.Reticles, g)
+			end
+			local tr = charRoot(t)
+			if tr then
+				ring(groundAt(tr.Position) + V3(0, 0.3, 0), 22, 6, RED, 0.45, 0.2)
+				flash(tr.Position, RED, 14, 0.3)
+				sparks(tr.Position, V3(0, 1, 0), 8, RED, 1.4)
+			end
+			st.Count = data.Count or st.Count
+			if localChar then
+				CameraController.AddShake(0.12)
+			end
+		end
+
+	elseif phase == "Fire" then
 		local st = judge[char]
 		AnimationController.PlayAction(char, "G_Fan", (data.Duration or 2) + 0.1)
 		if st and st.Title then
 			st.Title.Text = "PHÁN QUYẾT"
 			st.Title.TextColor3 = RED
 		end
+		if st then
+			st.Firing = true
+			if st.Hint then
+				st.Hint.Visible = false
+			end
+		end
 		for _, t in data.Targets or {} do
 			if typeof(t) == "Instance" and t.Parent then
-				local g = reticle(t, data.Duration or 2)
-				if g and st then
-					table.insert(st.Reticles, g)
-					Debris:AddItem(g, (data.Duration or 2) + 1)
-				end
 				local tr = charRoot(t)
 				if tr then
 					ring(groundAt(tr.Position) + V3(0, 0.3, 0), 22, 6, RED, 0.45, 0.2)

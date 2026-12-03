@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local BrawlerConfig = require(ReplicatedStorage.Shared.Config.BrawlerConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
+local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
 local AlienMorph = require(ReplicatedStorage.Shared.Modules.AlienMorph)
 
 local CharacterService = {}
@@ -59,6 +60,17 @@ function CharacterService.SpawnCustomCharacter(player: Player, classIdOverride: 
 		jumpPower = OmniConfig.BaseForm.JumpPower
 		local omniService = require(script.Parent.OmniService)
 		omniService.ResetPlayer(player)
+	elseif classId == PhantomConfig.ClassId then
+		-- Bóng Ma Ám Sát: dựng rig bằng code (mũ trùm, khăn che mặt, hai dao găm)
+		clone = AlienMorph.BuildRig(player.Name)
+		AlienMorph.Apply(clone, PhantomConfig.Look, false)
+		maxHealth = PhantomConfig.MaxHealth
+		walkSpeed = PhantomConfig.WalkSpeed
+		jumpPower = PhantomConfig.JumpPower
+		local ok, omniService = pcall(require, script.Parent.OmniService)
+		if ok then
+			omniService.ResetPlayer(player)
+		end
 	elseif classId == GunslingerConfig.ClassId then
 		-- Tay Súng Cao Bồi: dựng rig bằng code (nón, poncho, súng lục...)
 		clone = AlienMorph.BuildRig(player.Name)

@@ -9,6 +9,7 @@ local BrawlerConfig = require(ReplicatedStorage.Shared.Config.BrawlerConfig)
 local ItemConfig = require(ReplicatedStorage.Shared.Config.ItemConfig)
 local OmniConfig = require(ReplicatedStorage.Shared.Config.OmniConfig)
 local GunslingerConfig = require(ReplicatedStorage.Shared.Config.GunslingerConfig)
+local PhantomConfig = require(ReplicatedStorage.Shared.Config.PhantomConfig)
 local ManaConfig = require(ReplicatedStorage.Shared.Config.ManaConfig)
 
 local HudController = {}
@@ -46,6 +47,156 @@ local tooltipDesc: TextLabel
 local tooltipScale: TextLabel
 local tooltipStroke: UIStroke
 local tooltipKey: string? = nil
+local rangeParts: { Part } = {}
+
+-- ===== Vùng phạm vi chiêu (hiện dưới chân khi rê chuột lên nút chiêu) =====
+local MAX_RANGE_VIS = 120 -- giới hạn vẽ để chiêu tầm cực xa (vd. F Cao Bồi 400) không phủ cả bản đồ
+
+type RangeSpec = {
+	Shape: string, -- "Circle" (quanh người) | "Line" (phía trước) | "Cone" (hình quạt) | "Landing" (điểm rơi phía trước)
+	Radius: number?,
+	Length: number?,
+	Width: number?,
+	HalfAngle: number?,
+	Distance: number?,
+}
+
+-- Brawler không có số liệu tầm trong config: lấy theo vùng đánh thật trong CombatService
+local BRAWLER_AREAS: { [string]: RangeSpec } = {
+	Q = { Shape = "Line", Length = 7.2, Width = 6.2 },
+	E = { Shape = "Line", Length = 7.8, Width = 7 },
+	R = { Shape = "Circle", Radius = 14 },
+	F = { Shape = "Circle", Radius = 20 },
+}
+
+-- Suy ra hình dạng vùng từ dữ liệu chiêu (Omni dùng sk.P, class khác dùng trực tiếp sk)
+local function getRangeSpec(info: any): RangeSpec?
+	if not info then
+		return nil
+	end
+	if info.Area then
+		return info.Area
+	end
+	local dash = info.DashCfg
+	if dash then
+		return { Shape = "Line", Length = (dash.Speed or 0) * (dash.Duration or 0), Width = 4 }
+	end
+	local sk = info.Skill
+	if not sk then
+		return nil
+	end
+	local p: any = sk.P or sk
+	local kind = sk.Kind
+	if kind == "Buff" or kind == "Vanish" then
+		return nil
+	elseif kind == "Fan" then
+		return { Shape = "Cone", Length = p.Range, HalfAngle = (p.Spread or 20) / 2 }
+	elseif kind == "Cone" then
+		return { Shape = "Cone", Length = p.Range, HalfAngle = p.HalfAngle or 30 }
+	elseif kind == "Judgement" then
+		return { Shape = "Line", Length = p.Range, Width = (p.LockRadius or 2.6) * 2 }
+	elseif kind == "Roll" then
+		return { Shape = "Line", Length = p.Range, Width = (p.Radius or 1.6) * 2 }
+	elseif kind == "Projectile" or kind == "Chain" or kind == "Beam" or kind == "Rush" then
+		return { Shape = "Line", Length = p.Range, Width = p.Width or (p.Radius or 1.5) * 2 }
+	elseif kind == "Dash" and p.Distance then
+		return { Shape = "Line", Length = p.Distance, Width = p.Width or 6 }
+	elseif kind == "Dynamite" then
+		return { Shape = "Landing", Distance = p.Distance, Radius = p.Radius }
+	elseif kind == "Decoy" then
+		return { Shape = "Landing", Distance = p.RunDistance, Radius = p.Radius }
+	elseif kind == "Blink" and p.Distance then
+		return { Shape = "Landing", Distance = p.Distance, Radius = p.Radius or 6 }
+	elseif kind == "Slam" or kind == "Zone" then
+		local r = p.Radius or (p.Zone and p.Zone.Radius) or (p.Blast and p.Blast.Radius) or 10
+		return { Shape = "Landing", Distance = p.Dist or p.Distance or 14, Radius = r }
+	elseif kind == "Storm" and not p.CenterSelf then
+		return { Shape = "Landing", Distance = p.Dist or p.Distance or 20, Radius = p.Radius }
+	elseif kind == "Appear" then
+		return { Shape = "Circle", Radius = p.Range }
+	end
+	local r = p.Radius
+	if r and r > 0 then
+		return { Shape = "Circle", Radius = r }
+	end
+	if p.Range and p.Range > 0 then
+		return { Shape = "Line", Length = p.Range, Width = 3 }
+	end
+	return nil
+end
+
+-- 3 phần tử dùng chung: [1] đĩa (Cylinder), [2] và [3] thanh (Block)
+local function getRangeParts(): (Part, Part, Part)
+	if #rangeParts == 0 then
+		for i = 1, 3 do
+			local p = Instance.new("Part")
+			p.Name = "SkillRangeIndicator"
+			p.Shape = if i == 1 then Enum.PartType.Cylinder else Enum.PartType.Block
+			p.Anchored = true
+			p.CanCollide = false
+			p.CanQuery = false
+			p.CanTouch = false
+			p.CastShadow = false
+			p.Material = Enum.Material.Neon
+			p.Transparency = 0.78
+			rangeParts[i] = p
+		end
+	end
+	return rangeParts[1], rangeParts[2], rangeParts[3]
+end
+
+local function hideRange(): ()
+	for _, p in rangeParts do
+		if p.Parent then
+			p.Parent = nil
+		end
+	end
+end
+
+local function drawRange(spec: RangeSpec, origin: Vector3, forward: Vector3, color: Color3): ()
+	local disc, box1, box2 = getRangeParts()
+	local flat = Vector3.new(forward.X, 0, forward.Z)
+	local fwd = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
+	local useDisc, useBox1, useBox2 = false, false, false
+
+	local function placeDisc(center: Vector3, radius: number)
+		local d = math.max(math.min(radius, MAX_RANGE_VIS), 0.5) * 2
+		disc.Size = Vector3.new(0.12, d, d)
+		disc.CFrame = CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90))
+		useDisc = true
+	end
+	local function placeBox(part: Part, dir: Vector3, length: number, width: number)
+		local len = math.max(math.min(length, MAX_RANGE_VIS), 0.5)
+		local center = origin + dir * (len / 2)
+		part.Size = Vector3.new(math.max(width, 0.3), 0.12, len)
+		part.CFrame = CFrame.lookAt(center, center + dir)
+	end
+
+	if spec.Shape == "Circle" then
+		placeDisc(origin, spec.Radius or 0)
+	elseif spec.Shape == "Line" then
+		placeBox(box1, fwd, spec.Length or 0, spec.Width or 3)
+		useBox1 = true
+	elseif spec.Shape == "Cone" then
+		local h = math.rad(spec.HalfAngle or 30)
+		local len = spec.Length or 0
+		placeBox(box1, CFrame.Angles(0, h, 0):VectorToWorldSpace(fwd), len, 0.5)
+		placeBox(box2, CFrame.Angles(0, -h, 0):VectorToWorldSpace(fwd), len, 0.5)
+		useBox1, useBox2 = true, true
+	elseif spec.Shape == "Landing" then
+		local dist = math.min(spec.Distance or 0, MAX_RANGE_VIS)
+		placeDisc(origin + fwd * dist, spec.Radius or 0)
+		placeBox(box1, fwd, dist, 0.6)
+		useBox1 = true
+	end
+
+	disc.Color = color
+	box1.Color = color
+	box2.Color = color
+	disc.Parent = if useDisc then Workspace else nil
+	box1.Parent = if useBox1 then Workspace else nil
+	box2.Parent = if useBox2 then Workspace else nil
+end
 local slotInfo: { [string]: any } = {}
 local lastStats: any = nil
 local miniItemSlots: { TextLabel } = {}
@@ -313,6 +464,9 @@ local function omniExtraLines(skill: any): { string }
 	local P = skill.P or {}
 	local ex: { string } = {}
 	table.insert(ex, "Loại chiêu: " .. (KIND_NAMES[skill.Kind] or skill.Kind))
+	if P.UltReq then
+		table.insert(ex, "Điều kiện Ult: " .. P.UltReq)
+	end
 	if P.Count and P.Count > 1 then
 		table.insert(ex, string.format("Số phát / lần: %d", P.Count))
 	end
@@ -467,22 +621,77 @@ function HudController.ApplyBrawlerLoadout(): ()
 		Title = "Liên Đấm", FullName = "Liên Đấm (Chuột trái)", KeyLabel = "M1", Color = Color3.fromRGB(235, 235, 245),
 		Desc = "Combo 4 đòn liên tiếp, đòn cuối hất tung mạnh. Giữ nhịp đánh để không bị ngắt combo.",
 		Hits = combo,
+		Extra = { string.format("Nội tại (%s): %s", BrawlerConfig.Passive.Name, BrawlerConfig.Passive.Desc) },
 	})
 	setSlot("Dash", {
 		Title = "Thân Pháp", FullName = BrawlerConfig.Dash.Name, KeyLabel = "Shift", Color = Color3.fromRGB(115, 215, 255),
-		Desc = "Lướt nhanh theo hướng di chuyển.", Cooldown = BrawlerConfig.Dash.Cooldown,
+		Desc = "Lướt nhanh theo hướng di chuyển.", Cooldown = BrawlerConfig.Dash.Cooldown, DashCfg = BrawlerConfig.Dash,
 		Extra = { string.format("Bất tử trong %.2fs khi lướt", BrawlerConfig.Dash.IFrameDuration) },
 	})
 	for _, k in { "Q", "E", "R", "F" } do
 		local c = BrawlerConfig.Skills[k]
 		setSlot(k, {
 			Title = c.Name, KeyLabel = k, Color = c.Color, Desc = c.Subtitle, Cooldown = c.Cooldown,
-			Mana = ManaConfig.GetCost("Brawler", k), Skill = c, Multi = if k == "Q" then 6 else nil,
+			Mana = ManaConfig.GetCost("Brawler", k), Skill = c, Multi = if k == "Q" then 6 else nil, Area = BRAWLER_AREAS[k],
 			Extra = if k == "F" then { string.format("Cường hóa Chân Khí %ds: +%d%% sát thương, +%d AD, +%d AP", BrawlerConfig.Overdrive.Duration, math.round((BrawlerConfig.Overdrive.DamageMultiplier - 1) * 100), BrawlerConfig.Overdrive.BonusAD, BrawlerConfig.Overdrive.BonusAP) } else nil,
 		})
 	end
 	if hintBarLabel then
 		hintBarLabel.Text = "M1: Combo 4 đòn  •  Shift: Lướt  •  Q/E/R/F: Chiêu  •  Ctrl: Hiện chuột  •  G/B: Cửa hàng  •  M: Đổi nhân vật"
+	end
+	refreshTooltip()
+end
+
+function HudController.ApplyPhantomLoadout(): ()
+	local P: any = PhantomConfig
+	HudController.SetClassInfo(P.ClassName, P.Color)
+	local hits = {}
+	for _, h in P.Combo do
+		table.insert(hits, { Name = h.Name, Damage = h.Damage, AdRatio = h.AdRatio })
+	end
+	setSlot("M1", {
+		Title = "Dao Găm Bóng", FullName = "Song Dao Bóng Tối (Chuột trái)", KeyLabel = "M1", Color = Color3.fromRGB(225, 215, 255),
+		Desc = string.format("Combo 3 nhát dao găm. Đòn đầu tiên khi đang ẩn thân là PHỤC KÍCH, gây x%.1f sát thương và lộ diện.", P.AmbushMult),
+		Hits = hits,
+	})
+	setSlot("Dash", {
+		Title = "Lướt Bóng", FullName = P.Dash.Name, KeyLabel = "Shift", Color = Color3.fromRGB(150, 120, 255),
+		Desc = "Lướt nhanh và không làm lộ ẩn thân.", Cooldown = P.Dash.Cooldown, DashCfg = P.Dash,
+		Extra = { string.format("Bất tử trong %.2fs khi lướt", P.Dash.IFrameDuration) },
+	})
+	for _, k in { "Q", "E", "R", "F" } do
+		local c = P.Skills[k]
+		local extra: { string }? = nil
+		if k == "Q" then
+			extra = {
+				string.format("Tàng hình %ds, tăng %d%% tốc độ chạy", c.Duration, math.round(c.SpeedBonus * 100)),
+				string.format("Nội tại: đứng yên %.1fs ngoài giao tranh sẽ tự ẩn thân", P.Stealth.IdleTime),
+			}
+		elseif k == "E" then
+			extra = {
+				string.format("Tự chọn kẻ địch gần nhất trong tầm %d, xuất hiện sau lưng", c.Range),
+				string.format("Từ lúc ẩn thân: x%.1f sát thương; choáng %.1fs", c.AmbushMult, c.Stun),
+			}
+		elseif k == "R" then
+			extra = {
+				string.format("Phân thân chạy %d studs, nổ sau %ds (bán kính %d)", c.RunDistance, c.Fuse, c.Radius),
+				string.format("Bạn tàng hình ngay %ds", c.StealthTime),
+			}
+		elseif k == "F" then
+			extra = {
+				string.format("Tàng hình tuyệt đối + bất khả xâm phạm trong màn đêm bán kính %d", c.Radius),
+				string.format("Liên tục xuất hiện quanh kẻ địch cắt %d nhát (mỗi nhát %d + %.1f AD)", c.Strikes, c.Damage, c.AdRatio),
+				string.format("Nhát cuối %d + %.1f AD, hất tung kẻ địch", c.FinalDamage, c.FinalAdRatio),
+				string.format("Xong quay về chỗ cũ và ẩn thân thêm %ds", c.StealthAfter),
+			}
+		end
+		setSlot(k, {
+			Title = c.Name, KeyLabel = k, Color = c.Color, Desc = c.Subtitle, Cooldown = c.Cooldown,
+			Mana = ManaConfig.GetCost("Phantom", k, c), Skill = c, Extra = extra,
+		})
+	end
+	if hintBarLabel then
+		hintBarLabel.Text = "M1: Dao găm  •  Shift: Lướt  •  Q: Ẩn thân  •  E: Xuất hiện sau lưng  •  R: Ảo ảnh  •  F: Màn đêm  •  Ctrl: Hiện chuột  •  M: Đổi nhân vật"
 	end
 	refreshTooltip()
 end
@@ -497,10 +706,12 @@ function HudController.ApplyGunslingerLoadout(): ()
 			{ Name = "Phát 1-5 (mỗi phát)", Damage = G.Shot.Damage, AdRatio = G.Shot.AdRatio },
 			{ Name = G.SixthShot.Name, Damage = G.Shot.Damage * G.SixthShot.DamageMult, AdRatio = G.Shot.AdRatio * G.SixthShot.DamageMult },
 		},
+		Extra = { string.format("Nội tại (%s): %s", G.Passive.Name, G.Passive.Desc) },
+		Area = { Shape = "Line", Length = G.Shot.Range, Width = G.Shot.Radius * 2 },
 	})
 	setSlot("Dash", {
 		Title = "Lăn Né", FullName = G.Dash.Name, KeyLabel = "Shift", Color = Color3.fromRGB(115, 215, 255),
-		Desc = "Lăn nhanh theo hướng di chuyển.", Cooldown = G.Dash.Cooldown,
+		Desc = "Lăn nhanh theo hướng di chuyển.", Cooldown = G.Dash.Cooldown, DashCfg = G.Dash,
 		Extra = { string.format("Bất tử trong %.2fs khi lăn", G.Dash.IFrameDuration) },
 	})
 	for _, k in { "Q", "E", "R", "F" } do
@@ -540,10 +751,11 @@ function HudController.ApplyOmniLoadout(alien: any?): ()
 		Title = "Liên Đòn", FullName = "Liên Đòn (Chuột trái)", KeyLabel = "M1", Color = Color3.fromRGB(235, 235, 245),
 		Desc = if alien then string.format("Combo %d đòn kiểu %s, đòn cuối mạnh nhất.", #combo, alien.Element) else "Combo 3 đòn của dạng người.",
 		Hits = combo,
+		Extra = { string.format("Nội tại (%s): %s", OmniConfig.Passive.Name, OmniConfig.Passive.Desc) },
 	})
 	setSlot("Dash", {
 		Title = "Lướt", FullName = form.Dash.Name, KeyLabel = "Shift", Color = if alien then alien.Accent else Color3.fromRGB(115, 215, 255),
-		Desc = "Lướt nhanh theo hướng di chuyển.", Cooldown = form.Dash.Cooldown,
+		Desc = "Lướt nhanh theo hướng di chuyển.", Cooldown = form.Dash.Cooldown, DashCfg = form.Dash,
 		Extra = { string.format("Bất tử trong %.2fs khi lướt", form.Dash.IFrameDuration) },
 	})
 	for _, k in { "Q", "E", "R", "F" } do
@@ -652,27 +864,32 @@ function HudController.Init(triggerAction: (string) -> (), onShopToggle: (() -> 
 
 	buildCrosshair(screenGui)
 
-	-- Thanh hướng dẫn điều khiển phía trên
+	-- Thanh hướng dẫn điều khiển phía trên (theo % màn hình)
 	local hintLabel = Instance.new("TextLabel")
-	hintLabel.Size = UDim2.fromOffset(720, 28)
-	hintLabel.Position = UDim2.new(0.5, -360, 0, 46)
+	hintLabel.AnchorPoint = Vector2.new(0.5, 0)
+	hintLabel.Size = UDim2.fromScale(0.46, 0.038)
+	hintLabel.Position = UDim2.fromScale(0.5, 0.068)
 	hintLabel.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 	hintLabel.BackgroundTransparency = 0.25
 	hintLabel.BorderSizePixel = 0
 	hintLabel.Font = Enum.Font.GothamMedium
-	hintLabel.TextSize = 12
+	hintLabel.TextScaled = true
 	hintLabel.TextColor3 = Color3.fromRGB(245, 235, 220)
 	hintLabel.Text = "M1: Combo 4 đòn  •  Shift: Lướt  •  Q/E/R/F: Chiêu  •  Ctrl: Hiện chuột  •  G/B: Cửa hàng"
 	hintLabel.Parent = screenGui
 	hintBarLabel = hintLabel
+	local hintConstraint = Instance.new("UITextSizeConstraint")
+	hintConstraint.MaxTextSize = 12
+	hintConstraint.Parent = hintLabel
 
 	local hintCorner = Instance.new("UICorner")
 	hintCorner.CornerRadius = UDim.new(0, 8)
 	hintCorner.Parent = hintLabel
 
 	cursorHintLabel = Instance.new("TextLabel")
-	cursorHintLabel.Size = UDim2.fromOffset(205, 24)
-	cursorHintLabel.Position = UDim2.new(1, -220, 0, 48)
+	cursorHintLabel.AnchorPoint = Vector2.new(1, 0)
+	cursorHintLabel.Size = UDim2.fromScale(0.18, 0.035)
+	cursorHintLabel.Position = UDim2.fromScale(0.985, 0.068)
 	cursorHintLabel.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 	cursorHintLabel.BackgroundTransparency = 0.25
 	cursorHintLabel.BorderSizePixel = 0
@@ -750,8 +967,9 @@ function HudController.Init(triggerAction: (string) -> (), onShopToggle: (() -> 
 
 	-- Thẻ nhân vật & HP góc dưới trái
 	local statusCard = Instance.new("Frame")
-	statusCard.Size = UDim2.fromOffset(268, 122)
-	statusCard.Position = UDim2.new(0, 18, 1, -138)
+	statusCard.AnchorPoint = Vector2.new(0, 1)
+	statusCard.Size = UDim2.fromScale(0.23, 0.16)
+	statusCard.Position = UDim2.fromScale(0.015, 0.98)
 	statusCard.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
 	statusCard.BackgroundTransparency = 0.12
 	statusCard.BorderSizePixel = 0
@@ -867,8 +1085,9 @@ function HudController.Init(triggerAction: (string) -> (), onShopToggle: (() -> 
 
 	-- Thanh kỹ năng phía dưới giữa
 	local hotbar = Instance.new("Frame")
-	hotbar.Size = UDim2.fromOffset(520, 84)
-	hotbar.Position = UDim2.new(0.5, -260, 1, -100)
+	hotbar.AnchorPoint = Vector2.new(0.5, 1)
+	hotbar.Size = UDim2.fromScale(0.46, 0.12)
+	hotbar.Position = UDim2.fromScale(0.56, 0.98)
 	hotbar.BackgroundTransparency = 1
 	hotbar.Parent = screenGui
 
@@ -953,6 +1172,28 @@ function HudController.Init(triggerAction: (string) -> (), onShopToggle: (() -> 
 
 	RunService.RenderStepped:Connect(function(dt: number)
 		local now = os.clock()
+		-- Vùng phạm vi chiêu: hiện dưới chân khi rê chuột lên nút chiêu
+		local rangeChar = localPlayer.Character
+		local rangeRoot = if rangeChar then rangeChar:FindFirstChild("HumanoidRootPart") else nil
+		local rangeInfo = if tooltipKey then slotInfo[tooltipKey] else nil
+		local spec = getRangeSpec(rangeInfo)
+		if spec and rangeChar and rangeRoot and rangeRoot:IsA("BasePart") then
+			local rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			rp.FilterDescendantsInstances = { rangeChar }
+			local hit = Workspace:Raycast(rangeRoot.Position, Vector3.new(0, -12, 0), rp)
+			local groundY = if hit then hit.Position.Y + 0.12 else rangeRoot.Position.Y - 2.8
+			local cam = Workspace.CurrentCamera
+			local look = if cam then cam.CFrame.LookVector else rangeRoot.CFrame.LookVector
+			drawRange(
+				spec,
+				Vector3.new(rangeRoot.Position.X, groundY, rangeRoot.Position.Z),
+				look,
+				rangeInfo.Color or Color3.fromRGB(255, 200, 90)
+			)
+		else
+			hideRange()
+		end
 
 		-- Mana: lấy từ attribute của nhân vật, nội suy mượt
 		local manaChar = localPlayer.Character
