@@ -17,6 +17,7 @@
 - Việc phụ: thẻ Omni cắt chữ "Boulderon • Cự Nhân Đá Cổ" (SelectController.setupOmniPreview TextSize 18→15)
 
 ## Next Step
+- (12-04 chat 9) Chrono: chọn qua CombatAction (ReplicatedStorage.Remote.CombatAction, payload bảng) → spawn OK (ClassId=Chrono, BaseWalkSpeed=18). Studio đang ở Play (studio id c2907999-a2a7-4469-a679-54fc0fc81ca1; Client DataModel cần chờ vài giây sau start_play) → start_stop_play(false) trước khi sửa. Còn: Chrono M1/Q/E/R/F + xem VFX/anim bằng mắt, rồi Omni
 - (12-04 chat 8) Phantom: chọn qua remote CombatAction payload {Action="SelectCharacter",ClassId="Phantom"} (bảng, KHÔNG phải 2 đối số) → spawn OK, Q/E/R/F không lỗi console. Chưa xem anim/VFX/M1 bằng mắt. Studio đang ở Play → start_stop_play(false) trước khi sửa. Gunslinger OK từ chat 7. Đang chờ user sao lưu rồi chat mới
 - Playtest chọn từng class (M): Chrono/Omni (Phantom đã chạy phím không lỗi, còn M1 + xem mắt) (mảnh ghép bay vào, skill, hồi sinh đúng class, anim di chuyển mặc định + overlay)
 - Omni revert avatar gốc; hào quang/hạt đẹp hơn; Option menu công tắc R6/R15 (attr AvatarRig)
