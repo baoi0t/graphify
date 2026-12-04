@@ -15,7 +15,8 @@
 - Việc phụ cũ: thẻ Omni cắt chữ "Boulderon • Cự Nhân Đá Cổ" (SelectController.setupOmniPreview TextSize 18→15)
 
 ## Next Step
-- ĐẦU TIÊN: get_console_output / start_stop_play kiểm CharacterService + AlienMorph không lỗi cú pháp; vào game → avatar thật R6 xuất hiện, chạy được/animate; bấm M chọn từng class (Brawler, Gunslinger, Phantom, Chrono, Omni) → mảnh ghép bay vào, skill hoạt động, chết hồi sinh đúng class. Xử lý rủi ro (a)-(e) theo thứ tự. Sau đó: Omni revert avatar, hào quang/hạt "từ khoảng không" đẹp hơn, Option menu công tắc R6/R15 (attr AvatarRig + solver R6_VirtualR15), rồi quay lại playtest Phantom/Chrono.
+- (12-04 13:2x) ĐÃ KIỂM: Play chạy, console KHÔNG lỗi cú pháp CharacterService/AlienMorph, avatar mặc định spawn OK. Chỉ có cảnh báo 'ContentId rbxassetid://203785492 Asset type does not match' x3 (tìm asset này trong script, có thể ID animation sai). Studio ĐANG Ở PLAY → start_stop_play(false) trước khi sửa script.
+- TIẾP: vào game → avatar thật R6 chạy được/animate (xem AnimationController); bấm M chọn từng class (Brawler, Gunslinger, Phantom, Chrono, Omni) → mảnh ghép bay vào, skill hoạt động, chết hồi sinh đúng class. Xử lý rủi ro (a)-(e) theo thứ tự. Sau đó: Omni revert avatar, hào quang/hạt "từ khoảng không" đẹp hơn, Option menu công tắc R6/R15 (attr AvatarRig + solver R6_VirtualR15), rồi quay lại playtest Phantom/Chrono.
 
 ## Context / Constraints
 - Studio id đổi mỗi lần mở: 4b31a897-7e77-4091-8bbc-1dd4d1988244 (12-04 13:1x); luôn list_roblox_studios
