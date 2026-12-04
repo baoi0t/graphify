@@ -749,6 +749,10 @@ local function onCombatAction(player: Player, payload: any): ()
 	if not character or not CombatUtils.IsAlive(character) then
 		return
 	end
+	-- Chưa chọn nhân vật (avatar mặc định): không có hành động chiến đấu
+	if character:GetAttribute("ClassId") == nil then
+		return
+	end
 
 	if character:GetAttribute("ClassId") == "Omni" and payload.Action ~= "Dash" then
 		OmniService.HandleAction(player, character, payload)

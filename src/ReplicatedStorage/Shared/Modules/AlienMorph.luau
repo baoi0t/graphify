@@ -278,6 +278,119 @@ function AlienMorph.Apply(model, def, preview)
 	end
 end
 
+-- Chắp "mảnh ghép" (giáp/phụ kiện + hào quang + đèn) lên AVATAR THẬT: KHÔNG đổi màu da/đầu của avatar gốc.
+-- assemble=true: từng mảnh bay từ khoảng không tới đúng vị trí rồi hàn vào (hiệu ứng chắp vá).
+-- Trả về thời gian (giây) hoàn tất ghép để nơi gọi chờ nếu cần.
+function AlienMorph.ApplyOverlay(model, def, assemble)
+	clearOld(model)
+	local TweenService = game:GetService("TweenService")
+	local folder = Instance.new("Folder")
+	folder.Name = "AlienDecor"
+	folder.Parent = model
+
+	local baseMat = def.Material or Enum.Material.SmoothPlastic
+	local index = 0
+	local finishAt = 0
+	local rng = Random.new()
+	for _, d in def.Decor or {} do
+		local parent = model:FindFirstChild(d.P)
+		if parent and parent:IsA("BasePart") then
+			local part = Instance.new("Part")
+			part.Name = "Decor"
+			if d.Sh == "Ball" then
+				part.Shape = Enum.PartType.Ball
+			elseif d.Sh == "Cyl" then
+				part.Shape = Enum.PartType.Cylinder
+			else
+				part.Shape = Enum.PartType.Block
+			end
+			part.Size = d.S
+			part.Color = resolveColor(def, d.C)
+			part.Material = if d.N then Enum.Material.Neon else resolveMaterial(d.M, baseMat)
+			part.TopSurface = Enum.SurfaceType.Smooth
+			part.BottomSurface = Enum.SurfaceType.Smooth
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.Massless = true
+			part.CastShadow = false
+
+			local offset = CFrame.new(d.O) * CFrame.Angles(math.rad(d.R.X), math.rad(d.R.Y), math.rad(d.R.Z))
+			local dynamic = d.Sway or d.N or ((d.P == "Torso" or d.P == "Head") and d.O and d.O.Z > 0.45)
+
+			local w = Instance.new("Weld")
+			w.Name = "DecorWeld"
+			w.Part0 = parent
+			w.Part1 = part
+			w.C0 = offset
+			if dynamic then
+				w:SetAttribute("SwayAmp", d.SwayAmp or (if d.N then 0.08 else 0.05))
+				w:SetAttribute("SwaySpeed", d.SwaySpeed or (if d.N then 3.2 else 2.4))
+				w:SetAttribute("Phase", (d.O and (d.O.X + d.O.Y) or 0) * 1.3)
+			end
+
+			if assemble then
+				local dir = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-0.3, 1), rng:NextNumber(-1, 1))
+				if dir.Magnitude < 0.2 then
+					dir = Vector3.new(0, 1, 0)
+				end
+				local far = dir.Unit * rng:NextNumber(14, 24)
+				local spin = CFrame.Angles(rng:NextNumber(-3, 3), rng:NextNumber(-3, 3), rng:NextNumber(-3, 3))
+				w.C0 = CFrame.new(far) * offset * spin
+				part.Transparency = 1
+				index += 1
+				local delayT = index * 0.07
+				local dur = 0.75
+				finishAt = math.max(finishAt, delayT + dur)
+				task.delay(delayT, function()
+					if not part.Parent then
+						return
+					end
+					local info = TweenInfo.new(dur, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+					TweenService:Create(w, info, { C0 = offset }):Play()
+					TweenService:Create(part, TweenInfo.new(dur * 0.5), { Transparency = 0 }):Play()
+				end)
+				task.delay(delayT + dur + 0.05, function()
+					if w.Parent and dynamic then
+						w.Name = "DynamicDecorWeld"
+					end
+				end)
+			elseif dynamic then
+				w.Name = "DynamicDecorWeld"
+			end
+
+			part.Parent = folder
+			w.Parent = part
+		end
+	end
+
+	local function late(fn)
+		if assemble then
+			task.delay(finishAt, fn)
+		else
+			fn()
+		end
+	end
+	late(function()
+		if def.Aura then
+			local root = model:FindFirstChild("HumanoidRootPart")
+			if root and not root:FindFirstChild("AlienAura") then
+				makeAura(root, def.Aura)
+			end
+		end
+		local torso = model:FindFirstChild("Torso")
+		if def.IsHuman ~= true and torso and not torso:FindFirstChild("AlienLight") then
+			local light = Instance.new("PointLight")
+			light.Name = "AlienLight"
+			light.Color = def.Accent or Color3.new(1, 1, 1)
+			light.Range = 12
+			light.Brightness = 0.9
+			light.Parent = torso
+		end
+	end)
+	return finishAt
+end
+
 function AlienMorph.ApplyHuman(model, preview)
 	AlienMorph.Apply(model, OmniConfig.Human, preview)
 end

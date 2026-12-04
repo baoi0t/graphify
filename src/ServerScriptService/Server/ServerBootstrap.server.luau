@@ -29,7 +29,13 @@ local function debugLog(message: string): ()
 end
 
 local function onCharacterAdded(player: Player, character: Model): ()
-	debugLog(string.format("Nhân vật riêng (%s) của %s đã spawn.", tostring(character:GetAttribute("ClassId") or "Brawler"), player.Name))
+	local classId = character:GetAttribute("ClassId")
+	if classId == nil then
+		debugLog(string.format("Avatar mặc định của %s đã spawn (chưa chọn nhân vật).", player.Name))
+		ShopService.SyncPlayer(player)
+		return
+	end
+	debugLog(string.format("Nhân vật riêng (%s) của %s đã spawn.", tostring(classId), player.Name))
 	ShopService.ApplyStatsToCharacter(player, character)
 	ShopService.SyncPlayer(player)
 end
@@ -41,7 +47,7 @@ local function onPlayerAdded(player: Player): ()
 		onCharacterAdded(player, character)
 	end)
 
-	CharacterService.SpawnCustomCharacter(player, "Brawler")
+	CharacterService.SpawnDefaultAvatar(player)
 	ShopService.SyncPlayer(player)
 end
 
