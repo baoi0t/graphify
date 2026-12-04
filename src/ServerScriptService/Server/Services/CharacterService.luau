@@ -128,6 +128,16 @@ local function attachBrawlerGauntlets(char: Model, assemble: boolean): ()
 	end
 end
 
+-- Thể trạng (stamina) theo 'nền tảng' từng nhân vật: Drain = tốn/giây khi chạy, Regen = hồi/giây
+local StaminaProfiles = {
+	Default = { Drain = 22, Regen = 14 },
+	Brawler = { Drain = 20, Regen = 15 },
+	Gunslinger = { Drain = 22, Regen = 14 },
+	Phantom = { Drain = 15, Regen = 16 },
+	Chrono = { Drain = 24, Regen = 12 },
+	Omni = { Drain = 30, Regen = 10 },
+}
+
 -- Tạo avatar cá nhân (R6 hoặc R15 theo attr AvatarRig của người chơi; mặc định R6) từ HumanoidDescription thật
 local function spawnAvatar(player: Player, cf: CFrame): Model?
 	local oldChar = player.Character
@@ -147,6 +157,27 @@ local function spawnAvatar(player: Player, cf: CFrame): Model?
 	if okM and model then
 		model.Name = player.Name
 		model:PivotTo(cf)
+		-- Avatar tự dựng không có script mặc định → chép StarterCharacterScripts (Animate, Crouching...) vào
+		local starterScripts = game:GetService("StarterPlayer"):FindFirstChild("StarterCharacterScripts")
+		if starterScripts then
+			-- Gỡ script mặc định của Roblox (Animate mặc định) để không chạy trùng animation
+			for _, child in model:GetChildren() do
+				if child:IsA("LuaSourceContainer") and starterScripts:FindFirstChild(child.Name) then
+					child:Destroy()
+				end
+			end
+			for _, child in starterScripts:GetChildren() do
+				child:Clone().Parent = model
+			end
+		end
+		-- attr BaseWalkSpeed (replicate xuống client) để Crouching tính tốc độ đi/chạy/ngồi theo nhân vật
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		if hum then
+			model:SetAttribute("BaseWalkSpeed", hum.WalkSpeed)
+			hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+				model:SetAttribute("BaseWalkSpeed", hum.WalkSpeed)
+			end)
+		end
 		player.Character = model
 		model.Parent = Workspace
 		return model
@@ -192,6 +223,9 @@ function CharacterService.ApplyClass(player: Player, classId: string, assemble: 
 	humanoid.JumpPower = jumpPower
 
 	char:SetAttribute("ClassId", classId)
+	local staminaProfile = StaminaProfiles[classId] or StaminaProfiles.Default
+	char:SetAttribute("StaminaDrain", staminaProfile.Drain)
+	char:SetAttribute("StaminaRegen", staminaProfile.Regen)
 	char:SetAttribute("ComboStep", 0)
 	char:SetAttribute("LastAttackTime", 0)
 	char:SetAttribute("ActionLockUntil", 0)

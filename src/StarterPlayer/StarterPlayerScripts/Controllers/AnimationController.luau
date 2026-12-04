@@ -527,6 +527,16 @@ function AnimationController.PlayHitReaction(target: Model, hitType: string, hit
 	}
 end
 
+-- Khôi phục C0 các khớp về gốc (animation mặc định Roblox/hệ Animate điều khiển Transform)
+local function restoreJoints(joints: JointMap, alpha: number): ()
+	for _, key in { "Root", "Neck", "LeftShoulder", "RightShoulder", "LeftHip", "RightHip" } do
+		local m = (joints :: any)[key]
+		if m then
+			m.C0 = m.C0:Lerp(getBaseC0(m), alpha)
+		end
+	end
+end
+
 local function updateModelAnimation(model: Model, isDummy: boolean, now: number, dt: number): ()
 	local joints = getJoints(model)
 	local act = activeActions[model]
@@ -535,16 +545,22 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 		if p >= 1 then
 			activeActions[model] = nil
 			setFistTrails(model, false)
-			local restPose = if isDummy then computeDummyIdlePose(model, now) else computeLocomotionPose(model, now)
-			applyPose(joints, restPose, 1 - math.exp(-16 * dt))
+			if isDummy then
+				applyPose(joints, computeDummyIdlePose(model, now), 1 - math.exp(-16 * dt))
+			else
+				restoreJoints(joints, 1 - math.exp(-16 * dt))
+			end
 		else
 			local basePose = computeActionPose(act.Name, p, now, act.SideSign, act.Intensity)
 			local finalPose, extra = combatOverlay(act.Name, p, basePose)
 			applyPose(joints, finalPose, 1 - math.exp(-34 * dt), extra)
 		end
 	else
-		local restPose = if isDummy then computeDummyIdlePose(model, now) else computeLocomotionPose(model, now)
-		applyPose(joints, restPose, 1 - math.exp(-10 * dt))
+		if isDummy then
+			applyPose(joints, computeDummyIdlePose(model, now), 1 - math.exp(-10 * dt))
+		else
+			restoreJoints(joints, 1 - math.exp(-10 * dt))
+		end
 	end
 
 	-- Chuyển động mềm mại + phản ứng theo tốc độ di chuyển cho phụ kiện (đuôi áo choàng, khăn bó trán, đuôi tóc)

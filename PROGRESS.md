@@ -1,40 +1,37 @@
 ## Completed
-- Studio "Untitled RPG" (placeId 111629835902785) kết nối OK (12-04 12:5x)
+- Studio "Untitled RPG" (placeId 111629835902785); studio id đổi mỗi lần mở (hiện d459fac8-36c3-4b30-8330-fcaa82ce9535) → luôn list_roblox_studios
 - Inventory v1+v2 (phím I, BagConfig, ShopService)
-- 5 nhân vật có code đủ: Brawler, Omni, Gunslinger (playtest OK), Phantom (chưa test M1/Q/E/R/F), Chrono (smoke test server OK, CHƯA xem VFX/anim bằng mắt)
+- 5 nhân vật có code đủ: Brawler (playtest OK), Gunslinger (OK), Omni, Phantom (chưa test M1/Q/E/R/F), Chrono (chưa xem VFX/anim bằng mắt)
 - Hạ tầng mỗi nhân vật: Shared.Config.<X>Config, Server.Services.<X>Service, Controllers.<X>Vfx, <X>Animations; HudController.Apply<X>Loadout, SelectController thẻ, ShopController
-- AnimationController: separateLimbs() + combatOverlay() (tách tay/chân, tư thế chiến đấu); client quét weld tên "DynamicDecorWeld" mỗi khung để lắc phụ kiện
-- Module ReplicatedStorage/R6_Uppercut_Right, R6_VirtualR15 (solver khớp ảo R15; Run/Crouch/Punch OK, chưa kiểm dấu trục Run/Crouch)
+- Thiết kế "THỪA HƯỞNG SỨC MẠNH": giữ avatar cá nhân (R6), chọn nhân vật = mảnh ghép + hào quang (AlienMorph.ApplyOverlay), CharacterService (spawnAvatar/ApplyClass/SpawnCustomCharacter)
+- (12-04 chat 5) HỆ DI CHUYỂN MỚI theo mẫu Ultimate R6 Movement (playtest OK với Brawler): StarterCharacterScripts{Animate, Crouching}, StarterPlayerScripts.StaminaSystem, StarterGui.Vignette; spawnAvatar gỡ Animate mặc định + clone StarterCharacterScripts vào avatar
+  - Shift giữ (>=0.22s) = chạy (sprint = max(base*1.75, 20.5), tốn stamina); Shift nhấp (<0.22s, xử lý khi thả phím trong CombatController) = Dash; C = ngồi (toggle, speed=base*0.5); Z = bò
+  - Tốc độ nền: attr char "BaseWalkSpeed" (server hook WalkSpeed → attr). Stamina: attr char StaminaDrain/StaminaRegen set trong ApplyClass theo bảng StaminaProfiles (CharacterService): Brawler 20/15, Gunslinger 22/14, Phantom 15/16, Chrono 24/12, Omni 30/10
+  - AnimationController: không còn pose di chuyển cho người chơi (restoreJoints khôi phục C0); vẫn giữ PlayAction/PlayHitReaction overlay + dummy idle; đã xóa R6_Uppercut_Right, R6_VirtualR15
+  - Anim: id mẫu KHÔNG có quyền ("not authorized") → 12 KeyframeSequence trong ReplicatedStorage.AnimLibrary (Loop/Priority đã chỉnh), Animate/Crouching dùng RegisterKeyframeSequence runtime (CHỈ client local thấy), fallback id R6 mặc định Roblox
+  - Folder mẫu đã chuyển vào ServerStorage['Ultimate R6 Movement System by Arczi'] (nguồn KFS; xóa sau khi publish)
 
 ## In Progress
-- (12-04 13:1x) THIẾT KẾ MỚI "THỪA HƯỞNG SỨC MẠNH" (user chốt): giữ AVATAR CÁ NHÂN (R6 hoặc R15, công tắc Option sau), chọn nhân vật = mảnh ghép (giáp/phụ kiện Part+Weld bay từ khoảng không tới) + hào quang chắp vào avatar gốc + nhận skill/chỉ số. KHÔNG dùng rig riêng AlienMorph.BuildRig nữa. R6 làm trước, R15 sau.
-- ĐÃ VIẾT (12-04 13:1x, CHƯA CHẠY/PLAYTEST, có thể lỗi cú pháp):
-  - AlienMorph.ApplyOverlay(model, def, assemble): chỉ Decor+Aura+Light lên avatar thật, không đổi màu/đầu; mảnh bay vào bằng Weld "DecorWeld" tween C0 (Back), xong đổi tên "DynamicDecorWeld" nếu dynamic
-  - CharacterService (viết lại): spawnAvatar (Players:CreateHumanoidModelFromDescription từ HumanoidDescription của user, rig theo attr player "AvatarRig" = "R15" else R6), hookDeath, ApplyClass(player,classId,assemble) (stats/attr/Mana/Omni reset + overlay; Brawler = attachBrawlerGauntlets clone BrawlerGauntlet_Left/Right từ ServerStorage.Assets.Characters.Brawler, Weld "GauntletWeld"), SpawnCustomCharacter(player,classId,atSpawn?) = dựng lại avatar tại chỗ + ApplyClass (CombatService.SelectCharacter vẫn gọi hàm này), SpawnDefaultAvatar dùng spawnAvatar
-- Rủi ro cần kiểm: (a) avatar tạo bằng CreateHumanoidModelFromDescription KHÔNG có script Animate → xem AnimationController có tự điều khiển được R6 avatar thật (tên Motor6D: Right Shoulder, Neck, Right Hip...) và ClassId nil (b) VFX/Anim tìm "BrawlerGauntlet"/FistTrail/AlienDecor/AlienAura theo tên có còn tìm thấy không (c) Omni biến hình gọi AlienMorph.Apply trực tiếp → đổi màu/đầu avatar, nút X về người cũng áp OmniConfig.Human lên avatar: CẦN làm lại để khôi phục avatar gốc (d) head accessory/tóc avatar vs mảnh ghép Head (e) tên thẻ Select/preview vẫn dùng BuildRig (ok, chỉ preview)
-- Việc phụ cũ: thẻ Omni cắt chữ "Boulderon • Cự Nhân Đá Cổ" (SelectController.setupOmniPreview TextSize 18→15)
+- Chưa xem bằng mắt: chạy/ngồi/bò/nhảy/rơi + overlay chiến đấu (M1/skill) chồng lên anim mặc định có lệch tay chân không
+- Rủi ro còn lại: (c) Omni biến hình gọi AlienMorph.Apply đổi màu/đầu avatar, nút X chưa khôi phục avatar gốc; (d) tóc/phụ kiện đầu vs mảnh ghép Head; skill server đặt WalkSpeed tạm có thể xung đột Crouching (đã hook attr BaseWalkSpeed)
+- Việc phụ: thẻ Omni cắt chữ "Boulderon • Cự Nhân Đá Cổ" (SelectController.setupOmniPreview TextSize 18→15)
 
 ## Next Step
-- ĐỔI ƯU TIÊN (12-04 13:18, user yêu cầu): XÓA HẾT animation cũ (AnimationController custom, R6_Uppercut_Right, R6_VirtualR15...) → dùng animation MẶC ĐỊNH Roblox, rồi LẬP TRÌNH LẠI animation nhảy/ngồi/chạy/combat BẮT CHƯỚC Y HỆT file Ultimate_R6_Movement_System.rbxm (user đính kèm ở chat; chat mới phải đính kèm lại hoặc đặt vào Desktop\Roblox-Git, file ~443KB, cần parse XML/binary rbxm để đọc script+animation). Ngồi = GIỮ hoặc NHẤN(toggle) phím C; Chạy = GIỮ Shift (*** USER SỬA 13:25, ĐÈ LÊN MỌI ĐOẠN VỀ CHUỘT PHẢI BÊN DƯỚI: SHIFT NHẤP = LƯỚT (giữ nguyên Dash cũ), SHIFT GIỮ = CHẠY; chạy tốn NƒÇNG LƯỢNG/THỂ TRẠNG (stamina) tùy 'foundation' của character: mặc giáp/bay/... tốn theo kiểu khác nhau → thêm trường stamina (tốc độ tốn, kiểu) vào <X>Config + thanh thể trạng HUD; CHUỘT PHẢI ĐỂ DÀNH, làm sau (bỏ qua dodge/parry/RightClickType) ***) [CŨ, ĐÃ HỦY: Lướt/Dash chuyển sang CHUỘT PHẢI = dodge/parry; CHUỘT PHẢI = 1 trong 2 theo THIẾT KẾ TừNG NHÂN VẬT (không phải cả hai): nhân vật giáp nặng/thiếu cơ động (kỵ sĩ) = PARRY; pháp sư/siêu năng = DODGE bằng teleport; thể chất đặc biệt = DODGE lướt nhanh; nhân vật khác tự ứng biến theo 1 trong 2 → thêm trường 'RightClickType' (Parry/Dodge + biến thể Teleport/Dash) vào mỗi <X>Config; Shift giờ chỉ là chạy). Chat mới: làm việc này TRƯỚC các mục dưới (để tránh viết lại anim trên avatar cũ).
-- (12-04 13:2x) ĐÃ KIỂM: Play chạy, console KHÔNG lỗi cú pháp CharacterService/AlienMorph, avatar mặc định spawn OK. Chỉ có cảnh báo 'ContentId rbxassetid://203785492 Asset type does not match' x3 (tìm asset này trong script, có thể ID animation sai). Studio ĐANG Ở PLAY → start_stop_play(false) trước khi sửa script.
-- (12-04 13:3x) ĐÃ KIỂM (a): AnimationController.Init chạy RenderStepped cho localPlayer.Character, joints R6 theo tên (Torso/Right Shoulder...) → KHÔNG cần ClassId, avatar thật animate được (chưa xác nhận bằng mắt). Cảnh báo ContentId 203785492 KHÔNG nằm trong script nào (grep rỗng) → khả năng từ HumanoidDescription avatar, bỏ qua. Studio đã Stop (Edit mode). CHƯA sửa script nào ở chat này.
-- (12-04 13:4x) ĐÃ KIỂM (b) bằng Server execute_luau: Brawler chọn OK, avatar R6, attr player SelectedCharacter=Brawler; tìm thấy AlienDecor/BrawlerGauntlet_Left/Right (nằm TRONG AlienDecor)/FistTrail (KnucklePlate.FistTrail), 2 Weld 'GauntletWeld'; AlienAura KHÔNG thấy với Brawler (có thể Brawler không có hào quang → kiểm ApplyOverlay/BrawlerConfig). Studio đang ở PLAY, Shop đang mở che màn hình (bấm B/Esc đóng). Chưa sửa script nào. Chưa xác nhận bằng mắt animate/mảnh bay vào.
-- TIẾP: đóng shop, screen_capture xem avatar Brawler + animate bằng mắt; rồi: bấm M chọn từng class (Brawler, Gunslinger, Phantom, Chrono, Omni) → mảnh ghép bay vào, skill hoạt động, chết hồi sinh đúng class. Xử lý rủi ro (a)-(e) theo thứ tự. Sau đó: Omni revert avatar, hào quang/hạt "từ khoảng không" đẹp hơn, Option menu công tắc R6/R15 (attr AvatarRig + solver R6_VirtualR15), rồi quay lại playtest Phantom/Chrono.
+- Playtest chọn từng class (M): Gunslinger/Phantom/Chrono/Omni (mảnh ghép bay vào, skill, hồi sinh đúng class, anim di chuyển mặc định + overlay)
+- Omni revert avatar gốc; hào quang/hạt đẹp hơn; Option menu công tắc R6/R15 (attr AvatarRig)
+- Publish KFS thật (user dùng Animation Editor) để người chơi khác thấy anim rồi thay id; chưa copy Turning/FallSystem/IK/Footsteps/CustomShiftLock/camera shake của mẫu
+- <X>Config.Stamina chưa làm (đang dùng bảng StaminaProfiles); chuột phải (dodge/parry theo nhân vật) để dành làm sau
+- Chưa sao lưu: user File->Download a Copy game.rbxl (Desktop\Roblox-Git) rồi nhắn 'Đã lưu' để chạy sync.bat
 
 ## Context / Constraints
-- Studio id đổi mỗi lần mở: 4b31a897-7e77-4091-8bbc-1dd4d1988244 (12-04 13:1x); luôn list_roblox_studios
 - Game "Anime Action RPG" v0.2.0; Luau, comment/log tiếng Việt (Omni*/Select* là --!nonstrict)
 - Trang bị: ItemConfig (tối đa 4); BagConfig vật phẩm phụ
 - Remote: ShopSync, ShopAction {Buy/Sell/UseItem/RequestSync}; CombatAction {M1/Dash/Skill/Transform/SelectCharacter/JudgeAim}; CombatEffect (server→client)
-- Phím: B/G shop, I túi, M chọn nhân vật, T bánh xe alien, 1-0 biến hình, X về người, Q/E/R/F, Shift lướt
-- Test: user_mouse_input = tọa độ GUI; dummy Heavy (7,3.75,-20), Normal (-7,3,-20); Studio kẹt Play → start_stop_play(false) trước khi sửa script
-- Sửa Source script bằng execute_luau (Edit datamodel) đã chạy tốt; Enum.PoseEasingStyle không có Quart/Quint
-- script_read dải dòng có thể lỗi → đọc bằng execute_luau (Source split); script_grep trần 50 kết quả
+- Phím: B/G shop, I túi, M chọn nhân vật, T bánh xe alien, 1-0 biến hình, X về người, Q/E/R/F, Shift nhấp=lướt/giữ=chạy, C ngồi, Z bò
+- Test: user_mouse_input = tọa độ GUI; user_keyboard_input gửi phím cho Client; dummy Heavy (7,3.75,-20), Normal (-7,3,-20); Studio kẹt Play → start_stop_play(false) trước khi sửa script
+- Sửa Source script bằng execute_luau (Edit datamodel) chạy tốt; Enum.PoseEasingStyle không có Quart/Quint; task.wait trả 1 giá trị
+- script_read dải dòng có thể lỗi → đọc bằng execute_luau (Source split, chặn l[n] nil); script_grep trần 50 kết quả
 - Trước khi lưu: kiểm console không có 'Infinite yield'
-- Chưa lưu DataStore; đường dẫn file dùng C:\Users\bao\Desktop\Roblox-Git
-
-- (12-04 13:5x, chat mới) Tìm thấy file: Desktop\Roblox-Git\Ultimate R6 Movement System.rbxm (binary, nén LZ4 → không đọc được bằng text). CẦN USER kéo-thả file vào Studio (Explorer chuột phải ServerStorage → Insert from File) để đọc script+animation bằng execute_luau. Chưa xóa/sửa gì. Đường dẫn trong filesystem tool phải là tuyệt đối C:\Users\bao\... (không dùng %USERPROFILE%).
-- (12-04 13:4x) ĐÃ NHẬP: folder Workspace."Ultimate R6 Movement System by Arczi" (user đã nhập, KHÔNG sửa gì khác). Cấu trúc: ReplicatedStorage{CameraShaker,CameraShakeCall,Remotes,Modules.FootstepModule,FallSystem}, ServerScriptService{TrueHealthController,R6Ragdoll,NoCollision,DisableDefaultShiftLock,DeathRespawnHandler}, StarterCharacterScripts{Turning,FallSystem,CustomShiftLock,Crouching(21K, 6 Animation id: Crouching/CrouchWalk/CrouchToCrawl/CrawlIdle/CrawlWalk/CrawlToCrouch),Animate(11K)}, StarterPlayerScripts{StaminaSystem(15K),IK,Footsteps,RbxCharacterSounds,DeathScreenUI,DamageScreen,PlayerModule}, StarterGui{Ui,Bobbing Camera}, "Anims R6".Dummy.AnimSaves = KeyframeSequence (idle v2, walk v3, run v4, jump, fall, Crouch, Crawl, Climbing...) = anim gốc CHƯA publish (chỉ Crouching* có rbxassetid sẵn) → Animate/Crouching dùng id nào cần đọc.
-- !!! KHÔNG dump cả cây Workspace folder (Dummy có hàng nghìn Keyframe, tràn context). Đọc script từng cái bằng execute_luau (Source), chỉ in Name/id của KeyframeSequence.
-- (12-04 13:5x, chat 3) ĐÃ ĐỌC Animate mẫu (LocalScript 11K, KHÔNG sửa gì game): dùng Humanoid:LoadAnimation Priority=Core, id nằm trong script (animNames): idle 77181920794051, walk 125038208630708 (tốc độ=speed/14.5, đi lùi âm), run 96383664079896 (WalkSpeed>=20 → run, speed 1.3 + bụi SprintImpact Attachment tại HRP offset (0,-2.9,0)), climb 132969691712833, sit 178130996, fall 71277689201143, jump 123602498784037; chuyển tiếp idle→walk 0.25, walk→run 0.18, mặc định 0.28; dựa HRP attr IsCrouching/IsLanding (Crouching/FallSystem set). Id đã publish sẵn → KHÔNG cần user publish KFS cho Animate. Studio đang Edit.
-- TIẾP (chat mới): (1) đọc StaminaSystem+Crouching (in Source, tách đoạn; Animate ĐÃ ĐỌC) (2) liệt kê animation id trong Animate/Crouching, KFS nào cần publish (user publish qua Animation Editor nếu thiếu id) (3) kiểm script cũ của game (AnimationController, R6_Uppercut_Right, R6_VirtualR15, StarterCharacterScripts hiện có) rồi xóa/vô hiệu → thay bằng hệ thống mẫu, giữ Shift nhấp=Dash/Shift giữ=chạy tốn stamina (StaminaSystem mẫu có thể dùng lại), C=ngồi.
+- Chưa lưu DataStore; đường dẫn file dùng tuyệt đối C:\Users\bao\Desktop\Roblox-Git (không dùng %USERPROFILE% trong filesystem tool)
+- KHÔNG dump cả cây folder mẫu (Dummy hàng nghìn Keyframe)
+- Cảnh báo asset không quyền (sound 87304538225333/139985956189349/124829818510825 và 203785492) có từ trước, bỏ qua

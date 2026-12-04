@@ -84,6 +84,18 @@ local CONFIG = {
 	},
 }
 
+-- Tốc độ nền theo nhân vật (server set attr BaseWalkSpeed trên Character)
+local SPRINT_HOLD_DELAY = 0.22 -- nhấp Shift < 0.22s = Dash (CombatController), giữ lâu hơn = chạy
+local function getNormalSpeed()
+	local base = Character:GetAttribute("BaseWalkSpeed")
+	return if type(base) == "number" and base > 0 then base else CONFIG.NormalSpeed
+end
+local function getSprintSpeed()
+	return math.max(getNormalSpeed() * 1.75, 20.5) -- >= 20 để Animate/Stamina nhận là đang chạy
+end
+local function getCrouchSpeed() return getNormalSpeed() * 0.5 end
+local function getCrawlSpeed() return getNormalSpeed() * 0.25 end
+
 -- =============================================
 -- STATE
 -- =============================================
@@ -92,6 +104,7 @@ local isCrawling        = false
 local isTransitioning   = false
 local isSprinting       = false
 local sprintKeyHeld     = false
+local sprintHeldSince   = 0
 local crouchDebounce    = true
 local crawlDebounce     = true
 local isOnGround        = true
@@ -112,6 +125,16 @@ local function safeLoadAnim(animName)
 	if not animObj then
 		warn("[Crouch] Missing Animation child: " .. animName)
 		return nil
+	end
+	local ksName = ({ Crouching = "Crouch", CrouchWalk = "CrouchWalk", CrouchToCrawl = "Crouchtocrawl", CrawlIdle = "CrawlIdle", CrawlWalk = "Crawl", CrawlToCrouch = "crawltocrouch" })[animName]
+	local animLib = game:GetService("ReplicatedStorage"):FindFirstChild("AnimLibrary")
+	local ks = animLib and ksName and animLib:FindFirstChild(ksName)
+	if ks then
+		pcall(function()
+			local clone = animObj:Clone()
+			clone.AnimationId = game:GetService("KeyframeSequenceProvider"):RegisterKeyframeSequence(ks)
+			animObj = clone
+		end)
 	end
 	local ok, track = pcall(function()
 		return Animator:LoadAnimation(animObj)
@@ -239,13 +262,13 @@ local function applySpeed()
 	if isTransitioning then
 		safeSetSpeed(SPEED_FLOOR)
 	elseif isCrawling then
-		safeSetSpeed(CONFIG.CrawlSpeed)
+		safeSetSpeed(getCrawlSpeed())
 	elseif isCrouching then
-		safeSetSpeed(CONFIG.CrouchSpeed)
+		safeSetSpeed(getCrouchSpeed())
 	elseif isSprinting then
-		safeSetSpeed(CONFIG.SprintSpeed)
+		safeSetSpeed(getSprintSpeed())
 	else
-		safeSetSpeed(CONFIG.NormalSpeed)
+		safeSetSpeed(getNormalSpeed())
 	end
 end
 
@@ -562,10 +585,7 @@ UIS.InputBegan:Connect(function(input, typing)
 	for _, key in ipairs(CONFIG.SprintKeys) do
 		if input.KeyCode == key then
 			sprintKeyHeld = true
-			if not isCrouching and not isCrawling
-				and not isTransitioning and isMovingForward() then
-				startSprint()
-			end
+			sprintHeldSince = os.clock()
 			return
 		end
 	end
@@ -592,13 +612,13 @@ RunService.Heartbeat:Connect(function(dt)
 	if isTransitioning then
 		targetSpeed = SPEED_FLOOR
 	elseif isCrawling then
-		targetSpeed = CONFIG.CrawlSpeed
+		targetSpeed = getCrawlSpeed()
 	elseif isCrouching then
-		targetSpeed = CONFIG.CrouchSpeed
+		targetSpeed = getCrouchSpeed()
 	elseif isSprinting then
-		targetSpeed = CONFIG.SprintSpeed
+		targetSpeed = getSprintSpeed()
 	else
-		targetSpeed = CONFIG.NormalSpeed
+		targetSpeed = getNormalSpeed()
 	end
 	Humanoid.WalkSpeed = math.max(targetSpeed, SPEED_FLOOR)
 
@@ -666,7 +686,7 @@ RunService.Heartbeat:Connect(function(dt)
 				stopSprint()
 			end
 		else
-			if sprintKeyHeld and isMovingForward() and canSprintNow() then
+			if sprintKeyHeld and os.clock() - sprintHeldSince >= SPRINT_HOLD_DELAY and isMovingForward() and canSprintNow() then
 				startSprint()
 			end
 		end

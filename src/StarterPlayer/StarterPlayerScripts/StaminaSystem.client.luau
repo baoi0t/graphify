@@ -320,7 +320,7 @@ local function setBarVisible(visible)
 	local elements = { barOuter, barShadow, percentLabel, percentShadow }
 	for _, el in ipairs(elements) do
 		TweenService:Create(el, TweenInfo.new(0.4), {
-			BackgroundTransparency = visible and (el == barShadow and 0.55 or (el == barOuter and 0 or 1))
+			BackgroundTransparency = if visible then (if el == barShadow then 0.55 elseif el == barOuter then 0 else 1) else 1
 		}):Play()
 		if el:IsA("TextLabel") then
 			local baseTrans = el == percentLabel and 0 or 0.45
@@ -379,7 +379,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	-- ── DRAIN ────────────────────────────────────────────────
 	if isActuallySprinting and isMoving then
-		stamina    = math.max(stamina - CONFIG.DrainRate * dt, 0)
+		stamina    = math.max(stamina - (player.Character and player.Character:GetAttribute("StaminaDrain") or CONFIG.DrainRate) * dt, 0)
 		regenTimer = CONFIG.RegenDelay
 
 		if stamina <= 0 then
@@ -398,7 +398,7 @@ RunService.Heartbeat:Connect(function(dt)
 			regenTimer = math.max(regenTimer - dt, 0)
 		else
 			if stamina < CONFIG.MaxStamina then
-				stamina = math.min(stamina + CONFIG.RegenRate * dt, CONFIG.MaxStamina)
+				stamina = math.min(stamina + (player.Character and player.Character:GetAttribute("StaminaRegen") or CONFIG.RegenRate) * dt, CONFIG.MaxStamina)
 			end
 		end
 

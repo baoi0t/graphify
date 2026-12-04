@@ -50,29 +50,46 @@ local animTable = {}
 
 -- All animation IDs are defined here in the script only.
 -- (No longer reads Animation objects parented under this script.)
+-- Thư viện animation: ưu tiên KeyframeSequence trong ReplicatedStorage.AnimLibrary (đăng ký runtime, chưa cần publish),
+-- dự phòng id Roblox mặc định. Khi đã publish animation thật thì thay id ở bảng animNames bên dưới.
+local KeyframeSequenceProvider = game:GetService("KeyframeSequenceProvider")
+local AnimLibrary = game:GetService("ReplicatedStorage"):FindFirstChild("AnimLibrary")
+local function libId(ksName, fallbackId)
+	local ks = AnimLibrary and AnimLibrary:FindFirstChild(ksName)
+	if ks then
+		local ok, id = pcall(function()
+			return KeyframeSequenceProvider:RegisterKeyframeSequence(ks)
+		end)
+		if ok and id then
+			return id
+		end
+	end
+	return "http://www.roblox.com/asset/?id=" .. fallbackId
+end
+
 local animNames = {
 	idle = {
-		{ id = "http://www.roblox.com/asset/?id=77181920794051", weight = 9 },
-		{ id = "http://www.roblox.com/asset/?id=77181920794051", weight = 1 },
+		{ id = libId("idle v2", 180435571), weight = 9 },
+		{ id = libId("idle v2", 180435792), weight = 1 },
 	},
 	walk = {
-		{ id = "http://www.roblox.com/asset/?id=125038208630708", weight = 10 },
+		{ id = libId("walk v3", 180426354), weight = 10 },
 	},
 	run = {
-		{ id = "http://www.roblox.com/asset/?id=96383664079896", weight = 10 },
+		{ id = libId("run v4", 180426354), weight = 10 },
 	},
 	climb = {
-		{ id = "http://www.roblox.com/asset/?id=132969691712833", weight = 10 },
+		{ id = libId("Climbing", 180436334), weight = 10 },
 	},
 	sit = {
 		{ id = "http://www.roblox.com/asset/?id=178130996", weight = 10 },
 	},
 	fall = {
-		{ id = "http://www.roblox.com/asset/?id=71277689201143", weight = 10 },
+		{ id = libId("fall", 180436148), weight = 10 },
 	},
 	-- Custom jump animation
 	jump = {
-		{ id = "http://www.roblox.com/asset/?id=123602498784037", weight = 10 },
+		{ id = libId("jump", 125750702), weight = 10 },
 	},
 }
 
@@ -387,6 +404,6 @@ playAnimation("idle", 0.3)
 pose = "Standing"
 
 while Figure.Parent ~= nil do
-	local _, time = task.wait(0.1)
-	move(time)
+	task.wait(0.1)
+	move(os.clock())
 end
