@@ -1,5 +1,5 @@
 ## Completed
-- Studio "Untitled RPG" (placeId 111629835902785); studio id đổi mỗi lần mở (hiện d459fac8-36c3-4b30-8330-fcaa82ce9535) → luôn list_roblox_studios
+- Studio "Untitled RPG" (placeId 111629835902785); studio id đổi mỗi lần mở (hiện c2907999-a2a7-4469-a679-54fc0fc81ca1) → luôn list_roblox_studios
 - Inventory v1+v2 (phím I, BagConfig, ShopService)
 - 5 nhân vật có code đủ: Brawler (playtest OK), Gunslinger (OK), Omni, Phantom (chưa test M1/Q/E/R/F), Chrono (chưa xem VFX/anim bằng mắt)
 - Hạ tầng mỗi nhân vật: Shared.Config.<X>Config, Server.Services.<X>Service, Controllers.<X>Vfx, <X>Animations; HudController.Apply<X>Loadout, SelectController thẻ, ShopController
@@ -17,7 +17,8 @@
 - Việc phụ: thẻ Omni cắt chữ "Boulderon • Cự Nhân Đá Cổ" (SelectController.setupOmniPreview TextSize 18→15)
 
 ## Next Step
-- Playtest chọn từng class (M): Gunslinger/Phantom/Chrono/Omni (mảnh ghép bay vào, skill, hồi sinh đúng class, anim di chuyển mặc định + overlay)
+- (12-04 chat 6) Console sạch khi Play; fire CombatAction {Action="SelectCharacter",ClassId="Gunslinger"} từ Client OK (ClassId attr đúng) — chưa test M1/skill/anim bằng mắt
+- Playtest chọn từng class (M): Gunslinger(M1/skill)/Phantom/Chrono/Omni (mảnh ghép bay vào, skill, hồi sinh đúng class, anim di chuyển mặc định + overlay)
 - Omni revert avatar gốc; hào quang/hạt đẹp hơn; Option menu công tắc R6/R15 (attr AvatarRig)
 - Publish KFS thật (user dùng Animation Editor) để người chơi khác thấy anim rồi thay id; chưa copy Turning/FallSystem/IK/Footsteps/CustomShiftLock/camera shake của mẫu
 - <X>Config.Stamina chưa làm (đang dùng bảng StaminaProfiles); chuột phải (dodge/parry theo nhân vật) để dành làm sau
