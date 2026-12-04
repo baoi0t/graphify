@@ -17,8 +17,8 @@
 - Việc phụ: thẻ Omni cắt chữ "Boulderon • Cự Nhân Đá Cổ" (SelectController.setupOmniPreview TextSize 18→15)
 
 ## Next Step
-- (12-04 chat 7) Play lại: SelectCharacter Gunslinger OK, bấm Q/E không lỗi console (chỉ cảnh báo asset cũ) — chưa xem anim/VFX bằng mắt. Đang chờ user sao lưu rồi chat mới
-- Playtest chọn từng class (M): Gunslinger(M1/skill)/Phantom/Chrono/Omni (mảnh ghép bay vào, skill, hồi sinh đúng class, anim di chuyển mặc định + overlay)
+- (12-04 chat 8) Phantom: chọn qua remote CombatAction payload {Action="SelectCharacter",ClassId="Phantom"} (bảng, KHÔNG phải 2 đối số) → spawn OK, Q/E/R/F không lỗi console. Chưa xem anim/VFX/M1 bằng mắt. Studio đang ở Play → start_stop_play(false) trước khi sửa. Gunslinger OK từ chat 7. Đang chờ user sao lưu rồi chat mới
+- Playtest chọn từng class (M): Chrono/Omni (Phantom đã chạy phím không lỗi, còn M1 + xem mắt) (mảnh ghép bay vào, skill, hồi sinh đúng class, anim di chuyển mặc định + overlay)
 - Omni revert avatar gốc; hào quang/hạt đẹp hơn; Option menu công tắc R6/R15 (attr AvatarRig)
 - Publish KFS thật (user dùng Animation Editor) để người chơi khác thấy anim rồi thay id; chưa copy Turning/FallSystem/IK/Footsteps/CustomShiftLock/camera shake của mẫu
 - <X>Config.Stamina chưa làm (đang dùng bảng StaminaProfiles); chuột phải (dodge/parry theo nhân vật) để dành làm sau
