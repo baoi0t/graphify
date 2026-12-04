@@ -17,6 +17,7 @@
 - Việc phụ: thẻ Omni cắt chữ "Boulderon • Cự Nhân Đá Cổ" (SelectController.setupOmniPreview TextSize 18→15)
 
 ## Next Step
+- (12-05 chat 12) Omni: spawn OK + M1 x2 + T + 1 + Q + X không lỗi console (chỉ cảnh báo asset cũ). Studio đã Stop (Edit). Chưa xem mắt VFX/anim Omni + Chrono, chưa xác nhận X khôi phục avatar gốc (rủi ro c). Việc kế: sửa Omni revert avatar gốc (AlienMorph), thẻ Omni TextSize 18→15
 - (12-04 chat 11) Chrono: spawn OK + M1 x3 + Q/E/R/F không lỗi console (chỉ cảnh báo asset cũ). Studio đã Stop (Edit), id c2907999-a2a7-4469-a679-54fc0fc81ca1 (luôn list_roblox_studios). Chọn class: Client execute_luau fire CombatAction {Action="SelectCharacter",ClassId="Chrono"}, chờ ~4s sau start_play. Còn: xem VFX/anim Chrono bằng mắt (user tự xem hoặc video_capture), rồi test Omni (M1/Transform T/1-0, X về người)
 - (12-04 chat 8) Phantom: chọn qua remote CombatAction payload {Action="SelectCharacter",ClassId="Phantom"} (bảng, KHÔNG phải 2 đối số) → spawn OK, Q/E/R/F không lỗi console. Chưa xem anim/VFX/M1 bằng mắt. Studio đang ở Play → start_stop_play(false) trước khi sửa. Gunslinger OK từ chat 7. Đang chờ user sao lưu rồi chat mới
 - Playtest chọn từng class (M): Chrono/Omni (Phantom đã chạy phím không lỗi, còn M1 + xem mắt) (mảnh ghép bay vào, skill, hồi sinh đúng class, anim di chuyển mặc định + overlay)
