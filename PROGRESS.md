@@ -16,7 +16,8 @@
 
 ## Next Step
 - (12-04 13:2x) ĐÃ KIỂM: Play chạy, console KHÔNG lỗi cú pháp CharacterService/AlienMorph, avatar mặc định spawn OK. Chỉ có cảnh báo 'ContentId rbxassetid://203785492 Asset type does not match' x3 (tìm asset này trong script, có thể ID animation sai). Studio ĐANG Ở PLAY → start_stop_play(false) trước khi sửa script.
-- TIẾP: vào game → avatar thật R6 chạy được/animate (xem AnimationController); bấm M chọn từng class (Brawler, Gunslinger, Phantom, Chrono, Omni) → mảnh ghép bay vào, skill hoạt động, chết hồi sinh đúng class. Xử lý rủi ro (a)-(e) theo thứ tự. Sau đó: Omni revert avatar, hào quang/hạt "từ khoảng không" đẹp hơn, Option menu công tắc R6/R15 (attr AvatarRig + solver R6_VirtualR15), rồi quay lại playtest Phantom/Chrono.
+- (12-04 13:3x) ĐÃ KIỂM (a): AnimationController.Init chạy RenderStepped cho localPlayer.Character, joints R6 theo tên (Torso/Right Shoulder...) → KHÔNG cần ClassId, avatar thật animate được (chưa xác nhận bằng mắt). Cảnh báo ContentId 203785492 KHÔNG nằm trong script nào (grep rỗng) → khả năng từ HumanoidDescription avatar, bỏ qua. Studio đã Stop (Edit mode). CHƯA sửa script nào ở chat này.
+- TIẾP: Play → xác nhận bằng mắt avatar R6 animate; kiểm (b) tên BrawlerGauntlet_Left/Right/FistTrail/AlienDecor/AlienAura còn tìm thấy; rồi: bấm M chọn từng class (Brawler, Gunslinger, Phantom, Chrono, Omni) → mảnh ghép bay vào, skill hoạt động, chết hồi sinh đúng class. Xử lý rủi ro (a)-(e) theo thứ tự. Sau đó: Omni revert avatar, hào quang/hạt "từ khoảng không" đẹp hơn, Option menu công tắc R6/R15 (attr AvatarRig + solver R6_VirtualR15), rồi quay lại playtest Phantom/Chrono.
 
 ## Context / Constraints
 - Studio id đổi mỗi lần mở: 4b31a897-7e77-4091-8bbc-1dd4d1988244 (12-04 13:1x); luôn list_roblox_studios
