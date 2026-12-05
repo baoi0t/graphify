@@ -225,6 +225,20 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 	if phantomAction then
 		return phantomAction
 	end
+	if actionName == "DirectionRecover" then
+		-- Tác phong quân nhân xoay người tại chỗ: giữ 2 bàn chân trụ/xoay nhẹ rồi đứng thẳng
+		local pivot = math.sin(math.clamp(p / 0.72, 0, 1) * math.pi)
+		local settle = 1 - math.clamp((p - 0.72) / 0.28, 0, 1)
+		local stance = pivot * settle
+		return {
+			Root = CFrame.new(0, -0.05 * stance, 0) * CFrame.Angles(math.rad(2 * stance), 0, 0),
+			Neck = CFrame.Angles(0, math.rad(-4 * stance), 0),
+			LeftShoulder = CFrame.Angles(math.rad(-4 * stance), 0, math.rad(-5 * stance)),
+			RightShoulder = CFrame.Angles(math.rad(-4 * stance), 0, math.rad(5 * stance)),
+			LeftHip = CFrame.Angles(math.rad(6 * stance), math.rad(10 * stance), math.rad(-4 * stance)),
+			RightHip = CFrame.Angles(math.rad(-6 * stance), math.rad(-10 * stance), math.rad(4 * stance)),
+		}
+	end
 	-- Phản ứng dính đòn của hình nhân / mục tiêu
 	if actionName == "HitLight" then
 		local recoil = math.sin(math.clamp(p, 0, 1) * math.pi) * intensity
@@ -437,7 +451,7 @@ end
 -- Phủ lên mọi đòn đánh/chiêu (kiểu Battlegrounds): bước chân, lao người, hạ trọng tâm, mở rộng chân khi ra đòn
 ----------------------------------------------------------------
 local function combatOverlay(actionName: string, p: number, pose: PoseOffsets): (PoseOffsets, number)
-	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") or actionName == "G_Shot" then
+	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") or actionName == "G_Shot" or actionName == "DirectionRecover" then
 		return pose, 0
 	end
 	local b = math.sin(math.clamp(p, 0, 1) * math.pi)
@@ -585,6 +599,48 @@ local function gunAimPitch(model: Model): number
 	return (model:GetAttribute("GsAimPitch") :: number?) or 0
 end
 
+-- Giới hạn khớp vai súng theo góc ngang so với hướng thân: chéo qua ngực tối đa 45°, ra ngoài/ra sau tối đa 100°
+local GUN_YAW_LEFT = math.rad(45)
+local GUN_YAW_RIGHT = math.rad(100)
+
+-- Hướng thế giới từ vai súng tới điểm crosshair (local: raycast camera; người khác: attr GsAimDir do server đặt)
+local function gunAimDir(model: Model): Vector3?
+	if model == Players.LocalPlayer.Character then
+		local cam = Workspace.CurrentCamera
+		local torso = model:FindFirstChild("Torso")
+		if not cam or not torso or not torso:IsA("BasePart") then
+			return nil
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local ex: { Instance } = { model }
+		local vfx = Workspace:FindFirstChild("CombatVFX")
+		if vfx then
+			table.insert(ex, vfx)
+		end
+		params.FilterDescendantsInstances = ex
+		local look = cam.CFrame.LookVector
+		local res = Workspace:Raycast(cam.CFrame.Position, look * 500, params)
+		local pt = if res then res.Position else cam.CFrame.Position + look * 500
+		local shoulder = torso.CFrame:PointToWorldSpace(Vector3.new(1.5, 0.5, 0))
+		local d = pt - shoulder
+		if d.Magnitude > 4 then
+			return d.Unit
+		end
+		return look
+	end
+	local a = model:GetAttribute("GsAimDir")
+	if typeof(a) == "Vector3" and a.Magnitude > 0.1 then
+		return a.Unit
+	end
+	return nil
+end
+
+-- Dùng cho CombatController: hướng từ vai súng tới điểm crosshair (cùng cách cánh tay góng) để tính góc thân phải xoay bù
+function AnimationController.GetGunAimDir(character: Model): Vector3?
+	return gunAimDir(character)
+end
+
 local function updateModelAnimation(model: Model, isDummy: boolean, now: number, dt: number): ()
 	local joints = getJoints(model)
 	local act = activeActions[model]
@@ -604,9 +660,22 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 			if act.Name == "G_Shot" then
 				-- Tay sung giuong huong toi diem crosshair: cong goc ngang/cui khi da giong, tha dan ve 0 khi cup tay
 				local w = math.clamp(p / 0.2, 0, 1) * (1 - math.clamp((p - 0.6) / 0.4, 0, 1))
-				local pitch = math.clamp(gunAimPitch(model), math.rad(-70), math.rad(70))
+				local pitch, yaw = 0, 0
+				local aimDir = gunAimDir(model)
+				local gunRoot = model:FindFirstChild("HumanoidRootPart")
+				if aimDir and gunRoot and gunRoot:IsA("BasePart") then
+					pitch = math.clamp(math.asin(math.clamp(aimDir.Y, -1, 1)), math.rad(-70), math.rad(70))
+					local flat = Vector3.new(aimDir.X, 0, aimDir.Z)
+					local fwd = Vector3.new(gunRoot.CFrame.LookVector.X, 0, gunRoot.CFrame.LookVector.Z)
+					if flat.Magnitude > 0.05 and fwd.Magnitude > 0.05 then
+						-- phi: + = sang phải (ra ngoài với tay phải), - = chéo qua ngực
+						local phi = math.atan2(flat.Unit:Dot(gunRoot.CFrame.RightVector), flat.Unit:Dot(fwd.Unit))
+						yaw = math.clamp(phi, -GUN_YAW_LEFT, GUN_YAW_RIGHT)
+					end
+				end
 				finalPose = table.clone(finalPose)
-				finalPose.RightShoulder = finalPose.RightShoulder * CFrame.Angles(0, 0, w * (pitch - math.rad(4)))
+				-- ngẩng/cúi trong mặt phẳng cánh tay, rồi quét ngang quanh trục dọc thân (joint Y; +Y = quét sang trái nên đổi dấu)
+				finalPose.RightShoulder = CFrame.Angles(0, -w * yaw, 0) * (finalPose.RightShoulder * CFrame.Angles(0, 0, w * (pitch - math.rad(4))))
 			end
 			applyPose(joints, finalPose, 1 - math.exp(-34 * dt), extra)
 		end

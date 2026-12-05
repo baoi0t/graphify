@@ -265,7 +265,7 @@ function GunslingerVfx.Shot(data)
 			char:SetAttribute("GsAimPitch", math.asin(math.clamp(dir.Unit.Y, -1, 1)))
 		end
 		local prog = AnimationController.GetActionProgress(char, "G_Shot")
-		if prog == nil or prog > 0.5 then
+		if prog == nil or (prog > 0.45 and not isLocal(char)) then
 			AnimationController.PlayAction(char, "G_Shot", 0.55, if isLocal(char) then 0.05 else 0.1)
 		end
 	end

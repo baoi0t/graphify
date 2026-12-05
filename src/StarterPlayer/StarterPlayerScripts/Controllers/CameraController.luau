@@ -446,19 +446,9 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 		local targetFov = math.clamp(baseFov + speedFov + overdriveFov + fovSpringOffset, 56, 95)
 		camera.FieldOfView += (targetFov - camera.FieldOfView) * (1 - math.exp(-12 * dt))
 
-		-- Giữ nhân vật xoay hướng nhẹ theo crosshair khi di chuyển trong combat lock
-		humanoid.AutoRotate = not isCursorLocked
-		if isCursorLocked and humanoid.MoveDirection.Magnitude > 0.1 then
-			local aimFlat = CameraController.GetAimDirection()
-			local currentLook = root.CFrame.LookVector
-			local curFlat = Vector3.new(currentLook.X, 0, currentLook.Z)
-			if curFlat.Magnitude > 0.05 then
-				local blended = curFlat.Unit:Lerp(aimFlat, 1 - math.exp(-10 * dt))
-				if blended.Magnitude > 0.05 then
-					root.CFrame = CFrame.lookAt(root.Position, root.Position + blended.Unit)
-				end
-			end
-		end
+		-- Luôn bật AutoRotate để nhân vật xoay theo hướng di chuyển kể cả khi lock con trỏ;
+		-- chỉ xoay theo hướng ngắm khi nhấn M1 hoặc tung chiêu
+		humanoid.AutoRotate = true
 
 		-- Phát hiện mục tiêu dưới tâm ngắm Crosshair
 		if targetHoverCallback then

@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local controllersFolder = script.Parent
@@ -20,23 +21,129 @@ local localPlayer = Players.LocalPlayer
 local combatActionRemote: RemoteEvent
 local combatEffectRemote: RemoteEvent
 
+local faceRecoverConn: RBXScriptConnection? = nil
+
 local GUN_ANIM_TIME = 0.55 -- phải khớp thời lượng G_Shot
 local GUN_FIRE_AT = 0.24 -- tiến độ (0..1) khi cánh tay gióng xong và nổ súng
 local gunFirePending = false
+local gunAnimDur = GUN_ANIM_TIME
+local GUN_TURN_SPEED = math.rad(900) -- tốc độ thân xoay bù khi tay chạm giới hạn khớp
+local GUN_LIMIT_LEFT = math.rad(45) -- tay chéo qua ngực tối đa
+local GUN_LIMIT_RIGHT = math.rad(100) -- tay ra ngoài/ra sau tối đa
+
+-- Góc thân cần xoay (rad, + = quay phải) để cánh tay súng với tới hướng aimDir mà không vượt giới hạn khớp vai
+local function gunTurnNeeded(aimDir: Vector3): number
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if not root or not root:IsA("BasePart") then
+		return 0
+	end
+	local flat = Vector3.new(aimDir.X, 0, aimDir.Z)
+	local fwd = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if flat.Magnitude < 0.05 or fwd.Magnitude < 0.05 then
+		return 0
+	end
+	local phi = math.atan2(flat.Unit:Dot(root.CFrame.RightVector), flat.Unit:Dot(fwd.Unit))
+	return phi - math.clamp(phi, -GUN_LIMIT_LEFT, GUN_LIMIT_RIGHT)
+end
+
+-- Xoay thân một góc delta (rad, + = quay phải) trong duration giây rồi đứng yên
+local function turnBodyBy(delta: number, duration: number): ()
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if not root or not root:IsA("BasePart") or math.abs(delta) < math.rad(1) then
+		return
+	end
+	if faceRecoverConn then
+		faceRecoverConn:Disconnect()
+		faceRecoverConn = nil
+	end
+	if humanoid then
+		humanoid.AutoRotate = false
+	end
+	local startRot = root.CFrame.Rotation
+	local elapsed = 0
+	faceRecoverConn = RunService.RenderStepped:Connect(function(dt: number)
+		elapsed += dt
+		local a = math.clamp(elapsed / math.max(duration, 0.01), 0, 1)
+		if root.Parent then
+			root.CFrame = CFrame.new(root.Position) * CFrame.Angles(0, -delta * a, 0) * startRot
+		end
+		if a >= 1 or not root.Parent then
+			if humanoid and humanoid.Parent then
+				humanoid.AutoRotate = true
+			end
+			if faceRecoverConn then
+				faceRecoverConn:Disconnect()
+				faceRecoverConn = nil
+			end
+		end
+	end)
+end
 
 local function faceAimLocally(aimDir: Vector3): ()
 	local character = localPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-	if root and root:IsA("BasePart") then
-		root.CFrame = CFrame.lookAt(root.Position, root.Position + aimDir)
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if not root or not root:IsA("BasePart") then
+		return
 	end
+
+	local flatAim = Vector3.new(aimDir.X, 0, aimDir.Z)
+	if flatAim.Magnitude < 0.05 then
+		return
+	end
+	local targetDir = flatAim.Unit
+
+	if faceRecoverConn then
+		faceRecoverConn:Disconnect()
+		faceRecoverConn = nil
+	end
+
+	if humanoid then
+		humanoid.AutoRotate = false
+	end
+
+	AnimationController.PlayAction(character, "DirectionRecover", 0.62)
+
+	local elapsed = 0
+	local duration = 0.14
+	faceRecoverConn = RunService.RenderStepped:Connect(function(dt: number)
+		elapsed += dt
+		if not root.Parent or elapsed >= duration then
+			if root.Parent then
+				root.CFrame = CFrame.lookAt(root.Position, root.Position + targetDir)
+			end
+			if humanoid and humanoid.Parent then
+				humanoid.AutoRotate = true
+			end
+			if faceRecoverConn then
+				faceRecoverConn:Disconnect()
+				faceRecoverConn = nil
+			end
+			return
+		end
+
+		local curLook = root.CFrame.LookVector
+		local curFlat = Vector3.new(curLook.X, 0, curLook.Z)
+		if curFlat.Magnitude > 0.05 then
+			local alpha = 1 - math.exp(-24 * dt)
+			local blended = curFlat.Unit:Lerp(targetDir, alpha)
+			if blended.Magnitude > 0.05 then
+				root.CFrame = CFrame.lookAt(root.Position, root.Position + blended.Unit)
+			end
+		else
+			root.CFrame = CFrame.lookAt(root.Position, root.Position + targetDir)
+		end
+	end)
 end
 
 local function triggerAction(actionKey: string): ()
 	local aimDir = CameraController.GetAimDirection()
 	if actionKey == "M1" then
-		faceAimLocally(aimDir)
-		-- Tay súng: gióng tay trước, tới CUỐI đoạn gióng mới nổ súng, đạn đi theo hướng KHẨU SÚNG (không theo crosshair)
+		-- Tay súng: gióng tay theo crosshair trước, khớp vai giới hạn (45° trái / 100° phải) nên phần vượt thì thân xoay bù;
+		-- tới CUỐI đoạn gióng mới nổ súng, đạn đi theo hướng KHẨU SÚNG
 		local ch = localPlayer.Character
 		local arm = if ch then ch:FindFirstChild("Right Arm") else nil
 		if ch and arm and arm:IsA("BasePart") and ch:GetAttribute("ClassId") == "Gunslinger" and ch:GetAttribute("GsJudgeMode") ~= true then
@@ -44,12 +151,18 @@ local function triggerAction(actionKey: string): ()
 				return
 			end
 			gunFirePending = true
+			local delta = gunTurnNeeded(AnimationController.GetGunAimDir(ch) or aimDir)
+			local turnTime = math.abs(delta) / GUN_TURN_SPEED
 			local prog = AnimationController.GetActionProgress(ch, "G_Shot")
+			local waitTime: number
 			if prog == nil or prog > 0.5 then
-				AnimationController.PlayAction(ch, "G_Shot", GUN_ANIM_TIME)
-				prog = 0
+				gunAnimDur = math.max(GUN_ANIM_TIME, (turnTime + 0.04) / GUN_FIRE_AT)
+				AnimationController.PlayAction(ch, "G_Shot", gunAnimDur)
+				waitTime = GUN_FIRE_AT * gunAnimDur
+			else
+				waitTime = math.max((GUN_FIRE_AT - prog) * gunAnimDur, turnTime + 0.04)
 			end
-			local waitTime = math.max(0, (GUN_FIRE_AT - (prog :: number)) * GUN_ANIM_TIME)
+			turnBodyBy(delta, turnTime)
 			task.delay(waitTime, function()
 				gunFirePending = false
 				local curChar = localPlayer.Character
@@ -65,6 +178,7 @@ local function triggerAction(actionKey: string): ()
 			end)
 			return
 		end
+		faceAimLocally(aimDir)
 		HudController.TriggerCrosshairBloom(7)
 		combatActionRemote:FireServer({ Action = "M1", AimDir = aimDir })
 	elseif actionKey == "Dash" or actionKey == "Shift" then
