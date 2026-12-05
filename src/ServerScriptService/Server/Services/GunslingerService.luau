@@ -132,12 +132,26 @@ local function handleM1(player, character, aimDir, payload)
 	end
 
 	local now = os.clock()
-	local step = character:GetAttribute("ComboStep") or 0
-	if now - (character:GetAttribute("LastAttackTime") or 0) > GunslingerConfig.ComboResetTime then
-		step = 0
+	-- Đạn: server là nguồn sự thật (attr GsAmmoR / GsAmmoL), client chỉ hiển thị
+	local A = GunslingerConfig.Ammo
+	if character:GetAttribute("GsAmmoR") == nil then
+		character:SetAttribute("GsAmmoR", A.PerGun)
+		character:SetAttribute("GsAmmoL", A.PerGun)
+		character:SetAttribute("GsNextHand", "R")
 	end
-	step = step % 6 + 1
-	local sixth = step == 6
+	if now < (character:GetAttribute("GsReloadUntil") or 0) then
+		return
+	end
+	local hand = character:GetAttribute("GsNextHand") or "R"
+	if (character:GetAttribute("GsAmmo" .. hand) or 0) <= 0 then
+		hand = if hand == "R" then "L" else "R"
+	end
+	local ammoBefore = character:GetAttribute("GsAmmo" .. hand) or 0
+	if ammoBefore <= 0 then
+		return
+	end
+	local step = A.PerGun - ammoBefore + 1
+	local sixth = ammoBefore == 1 -- viên cuối của khẩu súng đó = phát mạnh
 	local cfg = GunslingerConfig.Shot
 	local six = GunslingerConfig.SixthShot
 	local cd = if sixth then six.Cooldown else cfg.Cooldown
@@ -147,12 +161,34 @@ local function handleM1(player, character, aimDir, payload)
 	character:SetAttribute("ActionLockUntil", now + cd * 0.55)
 	ctx.SetCooldown(player, "M1", cd)
 
+	-- Trừ đạn, đổi tay; hết cả hai khẩu thì tự nạp
+	character:SetAttribute("GsAmmo" .. hand, ammoBefore - 1)
+	character:SetAttribute("GsNextHand", if hand == "R" then "L" else "R")
+	if ammoBefore - 1 <= 0 and (character:GetAttribute("GsAmmo" .. (if hand == "R" then "L" else "R")) or 0) <= 0 then
+		local reloadAt = now + cd + A.ReloadTime
+		character:SetAttribute("GsReloadUntil", reloadAt)
+		character:SetAttribute("ActionLockUntil", reloadAt)
+		ctx.FireAll({ Type = "GsReload", Character = character, Delay = cd, Duration = A.ReloadTime })
+		task.delay(cd + A.ReloadTime, function()
+			if character.Parent then
+				character:SetAttribute("GsAmmoR", A.PerGun)
+				character:SetAttribute("GsAmmoL", A.PerGun)
+				character:SetAttribute("GsNextHand", "R")
+			end
+		end)
+	end
+
 	local flatAim = getAim(root, aimDir)
 	local aim = flatAim -- hướng bắn thật = hướng KHẨU SÚNG (3D) do client gửi; mặc định = hướng ngang
-	local origin = shotOrigin(root)
+	local side = if hand == "R" then 1 else -1
+	local origin = shotOrigin(root) + root.CFrame.RightVector * side * 1.0
 	local fromMuzzle = false
 	local gunDir = if payload then payload.GunDir else nil
 	local muzzle = if payload then payload.Muzzle else nil
+	-- Client hiện chỉ gửi nòng tay PHẢI: với tay trái chỉ nhận khi payload.Hand == "L"
+	if hand == "L" and (not payload or payload.Hand ~= "L") then
+		gunDir = nil
+	end
 	if typeof(gunDir) == "Vector3" and typeof(muzzle) == "Vector3" and gunDir.Magnitude > 0.5 and gunDir.Magnitude < 1.5 then
 		local d = gunDir.Unit
 		-- Chống gian lận: nòng phải gần thân, hướng súng không được quay ngược khỏi hướng nhìn
@@ -171,7 +207,7 @@ local function handleM1(player, character, aimDir, payload)
 
 	ctx.FireAll({
 		Type = "GsShot", Character = character, Origin = origin, Dir = aim, HitPos = hitPos, FromMuzzle = fromMuzzle,
-		Hit = target ~= nil, Step = step, Sixth = sixth, Color = COLOR,
+		Hit = target ~= nil, Step = step, Sixth = sixth, Color = COLOR, Hand = hand,
 	})
 
 	if target then

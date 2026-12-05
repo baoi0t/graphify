@@ -20,6 +20,7 @@
 - Rủi ro: skill server đặt WalkSpeed tạm có thể xung đột Crouching (đã hook attr BaseWalkSpeed); IsInvulnerable của Dash/Guard có thể cắt nhau (Guard dùng GuardToken, Dash thì không)
 
 ## Next Step
+- (12-05 chat 17 XONG PHẦN SERVER, loadstring OK, CHƯA playtest) bước 1 V2. Server: GunslingerConfig.Ammo={PerGun=6,Guns=2,ReloadTime=1.6} + GunslingerService.handleM1 luân phiên tay (attr GsAmmoR/GsAmmoL/GsNextHand/GsReloadUntil, event GsShot có Hand="R"/"L", event GsReload). CÒN: client (CombatController chỉ gửi Muzzle/GunDir tay PHẢI -> khi Hand=L server bỏ qua muzzle trừ khi payload.Hand=="L"), HudController hiện 12 viên, anim tay trái G_ShotL/G_Reload, rồi bước 2-4. Q/F luân phiên, E 2 súng cùng lúc (server chưa làm)
 - (12-05 chat 16 USER GIAO QUYỀN TỰ CHỌN) GUNSLINGER V2 — LÀM THEO THỨ TỰ, mỗi bước multi_edit rồi playtest + đo số:
   1) 2 TAY 2 SÚNG: thêm LeftArm cùng súng (Config GunslingerConfig.Ammo={PerGun=6, Guns=2} = 12 viên). M1 bắn luân phiên phải/trái, mỗi tay có đạn riêng (attr char GsAmmoR/GsAmmoL), hết 12 -> tự nạp ~1.6s (anim nạp cả 2 tay, chặn bắn). Server GunslingerService giữ đạn (nguồn sự thật), client chỉ hiển thị; HudController hiện 12 viên
   2) GIỚI HẠN KHỚP VAI cho Q/E/R: tất cả skill Gunslinger dùng súng -> áp gunTurnNeeded/turnBodyBy theo TỪNG TAY (tay phải -45°/+100°, tay trái đối xứng -100°/+45°); skill có 2 tay cùng giương. F (Judge) và class khác giữ faceAimLocally

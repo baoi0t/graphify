@@ -46,6 +46,9 @@ local GunslingerConfig = {
 
 	ComboResetTime = 1.6,
 
+	-- Hai súng hai tay: mỗi khẩu PerGun viên, hết sạch cả hai thì tự nạp ReloadTime giây
+	Ammo = { PerGun = 6, Guns = 2, ReloadTime = 1.6 },
+
 	-- Súng lục sáu viên: 5 phát thường + phát thứ sáu mạnh hơn hẳn
 	Shot = { Damage = 11, AdRatio = 0.75, Range = 90, Radius = 1.3, Cooldown = 0.32, KnockbackForce = 6, Hitstun = 0.12 },
 	SixthShot = { Name = "Phát Đạn Thứ Sáu", DamageMult = 2.1, Cooldown = 0.62, Knock = 26, KnockUp = 10, Hitstun = 0.3 },
