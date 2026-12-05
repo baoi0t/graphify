@@ -937,6 +937,42 @@ function HudController.Init(triggerAction: (string) -> (), onShopToggle: (() -> 
 	hintCorner.CornerRadius = UDim.new(0, 8)
 	hintCorner.Parent = hintLabel
 
+	-- Nhãn đạn Gunslinger (12 viên = 2 súng x 6): chỉ hiện khi nhân vật có attr GsAmmoR
+	local ammoLabel = Instance.new("TextLabel")
+	ammoLabel.Name = "AmmoLabel"
+	ammoLabel.AnchorPoint = Vector2.new(0.5, 1)
+	ammoLabel.Size = UDim2.fromOffset(190, 30)
+	ammoLabel.Position = UDim2.new(0.5, 0, 1, -150)
+	ammoLabel.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+	ammoLabel.BackgroundTransparency = 0.25
+	ammoLabel.BorderSizePixel = 0
+	ammoLabel.Font = Enum.Font.GothamBold
+	ammoLabel.TextSize = 15
+	ammoLabel.TextColor3 = Color3.fromRGB(255, 225, 140)
+	ammoLabel.Visible = false
+	ammoLabel.Parent = screenGui
+	local ammoCorner = Instance.new("UICorner")
+	ammoCorner.CornerRadius = UDim.new(0, 8)
+	ammoCorner.Parent = ammoLabel
+	game:GetService("RunService").Heartbeat:Connect(function()
+		local ch = localPlayer.Character
+		local r = if ch then ch:GetAttribute("GsAmmoR") else nil
+		if r == nil or not ch then
+			ammoLabel.Visible = false
+			return
+		end
+		ammoLabel.Visible = true
+		local l = ch:GetAttribute("GsAmmoL") or 0
+		-- Server giữ đạn: hết cả 2 khẩu = đang nạp (server nạp đầy lại sau ReloadTime)
+		if r + l <= 0 then
+			ammoLabel.Text = "ĐANG NẠP ĐẠN..."
+			ammoLabel.TextColor3 = Color3.fromRGB(255, 130, 110)
+		else
+			ammoLabel.Text = string.format("P %d  |  T %d   (%d/12)", r, l, r + l)
+			ammoLabel.TextColor3 = if r + l <= 3 then Color3.fromRGB(255, 160, 110) else Color3.fromRGB(255, 225, 140)
+		end
+	end)
+
 	cursorHintLabel = Instance.new("TextLabel")
 	cursorHintLabel.AnchorPoint = Vector2.new(1, 0)
 	cursorHintLabel.Size = UDim2.fromScale(0.18, 0.035)
