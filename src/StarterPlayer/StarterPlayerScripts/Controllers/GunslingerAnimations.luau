@@ -180,6 +180,17 @@ local SHOTL = {
 	F(1, REST),
 }
 
+-- Nạp đạn 2 súng: hạ 2 tay xuống thân, gật đầu nhìn súng, giật nòng (nạp) rồi nâng lên lại
+local RELOAD = {
+	F(0, REST),
+	F(0.18, { lsx = 38, rsx = 38, lsz = -8, rsz = 8, np = 16, rp = 5, lhx = -6, rhx = 6 }),
+	F(0.42, { lsx = 52, rsx = 52, lsz = -10, rsz = 10, np = 22, rp = 7, lhx = -8, rhx = 8 }),
+	F(0.55, { lsx = 44, rsx = 44, lsz = -10, rsz = 10, np = 20, rp = 6 }),
+	F(0.68, { out = true, lsx = 60, rsx = 60, lsz = -6, rsz = 6, np = 8, rp = 3 }),
+	F(0.82, { lsx = 30, rsx = 30, np = 2 }),
+	F(1, REST),
+}
+
 local ROLL = {
 	F(0, {}),
 	F(0.15, { rp = -10, ry = -0.25, lhx = 40, rhx = 40, lsx = 40, rsx = 60 }),
@@ -201,6 +212,8 @@ function GunslingerAnimations.ComputeAction(name, p, t, _side, _intensity)
 		return sample(SHOT, p)
 	elseif name == "G_ShotL" then
 		return sample(SHOTL, p)
+	elseif name == "G_Reload" then
+		return sample(RELOAD, p)
 	elseif name == "G_Roll" then
 		return sample(ROLL, p)
 	elseif name == "G_Throw" then

@@ -451,7 +451,7 @@ end
 -- Phủ lên mọi đòn đánh/chiêu (kiểu Battlegrounds): bước chân, lao người, hạ trọng tâm, mở rộng chân khi ra đòn
 ----------------------------------------------------------------
 local function combatOverlay(actionName: string, p: number, pose: PoseOffsets): (PoseOffsets, number)
-	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") or actionName == "G_Shot" or actionName == "G_ShotL" or actionName == "DirectionRecover" then
+	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") or actionName == "G_Shot" or actionName == "G_ShotL" or actionName == "G_Reload" or actionName == "DirectionRecover" then
 		return pose, 0
 	end
 	local b = math.sin(math.clamp(p, 0, 1) * math.pi)
