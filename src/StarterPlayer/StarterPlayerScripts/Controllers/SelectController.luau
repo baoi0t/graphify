@@ -227,7 +227,7 @@ local function setupOmniPreview(pv, card)
 		Position = UDim2.new(0, 8, 1, -50),
 		BackgroundTransparency = 1,
 		Font = Enum.Font.GothamBlack,
-		TextSize = 18,
+		TextSize = 15,
 		TextColor3 = OMNI_COLOR,
 		TextStrokeTransparency = 0.5,
 		Text = "Dạng người",

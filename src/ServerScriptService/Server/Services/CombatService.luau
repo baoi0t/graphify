@@ -726,6 +726,75 @@ local function handleSkillF(player: Player, character: Model): ()
 	end)
 end
 
+-- Chuột phải: đỡ (Parry) hoặc lướt né (Evade) theo từng nhân vật (<X>Config.RightClick)
+local function getRightClickConfig(character: Model): any?
+	local classId = character:GetAttribute("ClassId")
+	if classId == OmniConfig.ClassId then
+		return (OmniConfig :: any).RightClick
+	elseif classId == GunslingerConfig.ClassId then
+		return (GunslingerConfig :: any).RightClick
+	elseif classId == PhantomConfig.ClassId then
+		return (PhantomConfig :: any).RightClick
+	elseif classId == ChronoConfig.ClassId then
+		return (ChronoConfig :: any).RightClick
+	end
+	return (BrawlerConfig :: any).RightClick
+end
+
+local function handleGuard(player: Player, character: Model, moveDir: any): ()
+	if not canAct(character) or isOnCooldown(player, "Guard") then
+		return
+	end
+	local cfg = getRightClickConfig(character)
+	local root = CombatUtils.GetRoot(character)
+	if not cfg or not root then
+		return
+	end
+	setCooldown(player, "Guard", cfg.Cooldown)
+
+	local now = os.clock()
+	local token = ((character:GetAttribute("GuardToken") :: number?) or 0) + 1
+	character:SetAttribute("GuardToken", token)
+	character:SetAttribute("IsInvulnerable", true)
+	task.delay(cfg.Invuln, function()
+		if character.Parent and character:GetAttribute("GuardToken") == token then
+			character:SetAttribute("IsInvulnerable", false)
+		end
+	end)
+
+	if cfg.Reduction > 0 then
+		local curUntil = (character:GetAttribute("DamageReductionUntil") :: number?) or 0
+		local curVal = (character:GetAttribute("DamageReduction") :: number?) or 0
+		if now >= curUntil or cfg.Reduction > curVal then
+			character:SetAttribute("DamageReduction", cfg.Reduction)
+			character:SetAttribute("DamageReductionUntil", now + cfg.Invuln + cfg.ReductionTime)
+		end
+	end
+
+	local dir = CombatUtils.GetFlatLookVector(root)
+	if cfg.Kind == "Evade" then
+		local d = -dir
+		if typeof(moveDir) == "Vector3" and moveDir.Magnitude > 0.1 then
+			local flat = Vector3.new(moveDir.X, 0, moveDir.Z)
+			if flat.Magnitude > 0.1 then
+				d = flat.Unit
+			end
+		end
+		applyVelocityImpulse(root, d * cfg.Speed + Vector3.new(0, 2, 0), cfg.Duration)
+		dir = d
+	end
+
+	combatEffectRemote:FireAllClients({
+		Type = "GuardVfx",
+		Character = character,
+		Kind = cfg.Kind,
+		Color = cfg.Color,
+		Direction = dir,
+		Origin = root.Position,
+		Duration = cfg.Invuln + (if cfg.Kind == "Parry" then cfg.ReductionTime else 0),
+	})
+end
+
 local function onCombatAction(player: Player, payload: any): ()
 	if type(payload) ~= "table" then
 		return
@@ -751,6 +820,11 @@ local function onCombatAction(player: Player, payload: any): ()
 	end
 	-- Chưa chọn nhân vật (avatar mặc định): không có hành động chiến đấu
 	if character:GetAttribute("ClassId") == nil then
+		return
+	end
+
+	if payload.Action == "Guard" then
+		handleGuard(player, character, payload.MoveDir)
 		return
 	end
 

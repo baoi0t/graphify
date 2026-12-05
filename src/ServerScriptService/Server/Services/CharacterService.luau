@@ -128,15 +128,23 @@ local function attachBrawlerGauntlets(char: Model, assemble: boolean): ()
 	end
 end
 
--- Thể trạng (stamina) theo 'nền tảng' từng nhân vật: Drain = tốn/giây khi chạy, Regen = hồi/giây
-local StaminaProfiles = {
-	Default = { Drain = 22, Regen = 14 },
-	Brawler = { Drain = 20, Regen = 15 },
-	Gunslinger = { Drain = 22, Regen = 14 },
-	Phantom = { Drain = 15, Regen = 16 },
-	Chrono = { Drain = 24, Regen = 12 },
-	Omni = { Drain = 30, Regen = 10 },
-}
+-- Thể trạng (stamina): đọc từ <X>Config.Stamina (Drain = tốn/giây khi chạy, Regen = hồi/giây)
+local DEFAULT_STAMINA = { Drain = 22, Regen = 14 }
+local function getStamina(classId: string): { Drain: number, Regen: number }
+	local cfg
+	if classId == OmniConfig.ClassId then
+		cfg = OmniConfig
+	elseif classId == GunslingerConfig.ClassId then
+		cfg = GunslingerConfig
+	elseif classId == PhantomConfig.ClassId then
+		cfg = PhantomConfig
+	elseif classId == ChronoConfig.ClassId then
+		cfg = ChronoConfig
+	else
+		cfg = BrawlerConfig
+	end
+	return cfg.Stamina or DEFAULT_STAMINA
+end
 
 -- Tạo avatar cá nhân (R6 hoặc R15 theo attr AvatarRig của người chơi; mặc định R6) từ HumanoidDescription thật
 local function spawnAvatar(player: Player, cf: CFrame): Model?
@@ -223,7 +231,7 @@ function CharacterService.ApplyClass(player: Player, classId: string, assemble: 
 	humanoid.JumpPower = jumpPower
 
 	char:SetAttribute("ClassId", classId)
-	local staminaProfile = StaminaProfiles[classId] or StaminaProfiles.Default
+	local staminaProfile = getStamina(classId)
 	char:SetAttribute("StaminaDrain", staminaProfile.Drain)
 	char:SetAttribute("StaminaRegen", staminaProfile.Regen)
 	char:SetAttribute("ComboStep", 0)

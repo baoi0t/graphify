@@ -1141,6 +1141,84 @@ end
 ----------------------------------------------------------------
 -- Biến hình
 ----------------------------------------------------------------
+-- Lưu/khôi phục avatar gốc quanh biến hình (Apply ghi đè màu/đầu/mặt)
+local avatarSnap = setmetatable({}, { __mode = "k" })
+local SNAP_PARTS = { "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local function snapAvatar(char)
+	if avatarSnap[char] then
+		return
+	end
+	local s = { Parts = {} }
+	for _, n in ipairs(SNAP_PARTS) do
+		local p = char:FindFirstChild(n)
+		if p then
+			s.Parts[n] = { Color = p.Color, Material = p.Material, Size = p.Size, Shape = p:IsA("Part") and p.Shape or nil }
+		end
+	end
+	local head, torso = char:FindFirstChild("Head"), char:FindFirstChild("Torso")
+	if head then
+		local m = head:FindFirstChildOfClass("SpecialMesh")
+		s.Mesh = m and m:Clone()
+		local f = head:FindFirstChild("face")
+		s.Face = f and f:Clone()
+	end
+	local neck = torso and torso:FindFirstChild("Neck")
+	s.NeckC1 = neck and neck.C1
+	avatarSnap[char] = s
+end
+local function restoreAvatar(char)
+	local s = avatarSnap[char]
+	if not s then
+		return
+	end
+	for n, d in pairs(s.Parts) do
+		local p = char:FindFirstChild(n)
+		if p then
+			p.Color, p.Material, p.Size = d.Color, d.Material, d.Size
+			if d.Shape and p:IsA("Part") then
+				p.Shape = d.Shape
+			end
+		end
+	end
+	local head, torso = char:FindFirstChild("Head"), char:FindFirstChild("Torso")
+	if head then
+		local m = head:FindFirstChildOfClass("SpecialMesh")
+		if m then m:Destroy() end
+		local f = head:FindFirstChild("face")
+		if f then f:Destroy() end
+		if s.Mesh then s.Mesh:Clone().Parent = head end
+		if s.Face then s.Face:Clone().Parent = head end
+	end
+	local neck = torso and torso:FindFirstChild("Neck")
+	if neck and s.NeckC1 then
+		neck.C1 = s.NeckC1
+	end
+end
+
+-- Ẩn tóc/phụ kiện đầu khi đang là alien (đầu alien khác hình dạng), hiện lại khi về người
+local function setAccessoriesHidden(char, hidden)
+	for _, a in ipairs(char:GetChildren()) do
+		if a:IsA("Accessory") then
+			for _, d in ipairs(a:GetDescendants()) do
+				if d:IsA("BasePart") then
+					if hidden then
+						if d:GetAttribute("OmniOrigT") == nil then
+							d:SetAttribute("OmniOrigT", d.Transparency)
+						end
+						d.Transparency = 1
+					else
+						local o = d:GetAttribute("OmniOrigT")
+						if o ~= nil then
+							d.Transparency = o
+							d:SetAttribute("OmniOrigT", nil)
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 local function applyForm(player, character, alien)
 	clearBuff(character)
 	local st = getState(player)
@@ -1150,7 +1228,14 @@ local function applyForm(player, character, alien)
 	character:SetAttribute("BaseKnockResist", if alien then alien.KnockResist else 0)
 	character:SetAttribute("KnockbackResistance", if alien then alien.KnockResist else 0)
 	character:SetAttribute("ComboStep", 0)
+	if alien then
+		snapAvatar(character)
+	end
 	AlienMorph.Apply(character, alien or OmniConfig.Human, false)
+	if not alien then
+		restoreAvatar(character)
+	end
+	setAccessoriesHidden(character, alien ~= nil)
 	local hum = CombatUtils.GetHumanoid(character)
 	if hum then
 		hum.UseJumpPower = true

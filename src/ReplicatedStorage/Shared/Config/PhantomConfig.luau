@@ -117,4 +117,10 @@ PhantomConfig.Look = {
 	},
 }
 
+
+-- Thể trạng: Drain = tốn/giây khi chạy, Regen = hồi/giây
+PhantomConfig.Stamina = { Drain = 15, Regen = 16 }
+
+-- Chuột phải: Parry = đỡ (bất tử ngắn + giảm sát thương), Evade = lướt né (bất tử ngắn)
+PhantomConfig.RightClick = { Kind = "Evade", Cooldown = 2.5, Invuln = 0.4, Reduction = 0, ReductionTime = 0, Speed = 70, Duration = 0.2, Color = Color3.fromRGB(150, 90, 255) }
 return PhantomConfig

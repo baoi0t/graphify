@@ -116,4 +116,10 @@ ChronoConfig.Look = {
 	},
 }
 
+
+-- Thể trạng: Drain = tốn/giây khi chạy, Regen = hồi/giây
+ChronoConfig.Stamina = { Drain = 24, Regen = 12 }
+
+-- Chuột phải: Parry = đỡ (bất tử ngắn + giảm sát thương), Evade = lướt né (bất tử ngắn)
+ChronoConfig.RightClick = { Kind = "Parry", Cooldown = 3.0, Invuln = 0.45, Reduction = 0.4, ReductionTime = 0.4, Speed = 0, Duration = 0, Color = Color3.fromRGB(120, 220, 255) }
 return ChronoConfig

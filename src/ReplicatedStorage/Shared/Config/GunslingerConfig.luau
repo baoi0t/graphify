@@ -149,4 +149,10 @@ GunslingerConfig.Look = {
 	},
 }
 
+
+-- Thể trạng: Drain = tốn/giây khi chạy, Regen = hồi/giây
+GunslingerConfig.Stamina = { Drain = 22, Regen = 14 }
+
+-- Chuột phải: Parry = đỡ (bất tử ngắn + giảm sát thương), Evade = lướt né (bất tử ngắn)
+GunslingerConfig.RightClick = { Kind = "Evade", Cooldown = 2.0, Invuln = 0.35, Reduction = 0, ReductionTime = 0, Speed = 55, Duration = 0.22, Color = Color3.fromRGB(230, 200, 140) }
 return GunslingerConfig

@@ -158,6 +158,12 @@ local BrawlerConfig = {
 	},
 }
 
-table.freeze(BrawlerConfig)
 
+
+-- Thể trạng: Drain = tốn/giây khi chạy, Regen = hồi/giây
+BrawlerConfig.Stamina = { Drain = 20, Regen = 15 }
+
+-- Chuột phải: Parry = đỡ (bất tử ngắn + giảm sát thương), Evade = lướt né (bất tử ngắn)
+BrawlerConfig.RightClick = { Kind = "Parry", Cooldown = 2.5, Invuln = 0.3, Reduction = 0.6, ReductionTime = 0.5, Speed = 0, Duration = 0, Color = Color3.fromRGB(255, 190, 90) }
+table.freeze(BrawlerConfig)
 return BrawlerConfig

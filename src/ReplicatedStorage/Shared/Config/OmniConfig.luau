@@ -728,4 +728,10 @@ function OmniConfig.SkillDamage(skill, ad, ap, bonusHp)
 	return skill.Damage + ad * (skill.AdRatio or 0) + ap * (skill.ApRatio or 0) + (bonusHp or 0) * (skill.HpRatio or 0)
 end
 
+
+-- Thể trạng: Drain = tốn/giây khi chạy, Regen = hồi/giây
+OmniConfig.Stamina = { Drain = 30, Regen = 10 }
+
+-- Chuột phải: Parry = đỡ (bất tử ngắn + giảm sát thương), Evade = lướt né (bất tử ngắn)
+OmniConfig.RightClick = { Kind = "Parry", Cooldown = 3.0, Invuln = 0.2, Reduction = 0.5, ReductionTime = 0.7, Speed = 0, Duration = 0, Color = Color3.fromRGB(110, 255, 140) }
 return OmniConfig
