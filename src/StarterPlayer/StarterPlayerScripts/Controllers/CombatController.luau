@@ -32,7 +32,7 @@ local GUN_LIMIT_LEFT = math.rad(45) -- tay chéo qua ngực tối đa
 local GUN_LIMIT_RIGHT = math.rad(100) -- tay ra ngoài/ra sau tối đa
 
 -- Góc thân cần xoay (rad, + = quay phải) để cánh tay súng với tới hướng aimDir mà không vượt giới hạn khớp vai
-local function gunTurnNeeded(aimDir: Vector3): number
+local function gunTurnNeeded(aimDir: Vector3, hand: string?): number
 	local character = localPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if not root or not root:IsA("BasePart") then
@@ -44,6 +44,9 @@ local function gunTurnNeeded(aimDir: Vector3): number
 		return 0
 	end
 	local phi = math.atan2(flat.Unit:Dot(root.CFrame.RightVector), flat.Unit:Dot(fwd.Unit))
+	if hand == "L" then
+		return phi - math.clamp(phi, -GUN_LIMIT_RIGHT, GUN_LIMIT_LEFT)
+	end
 	return phi - math.clamp(phi, -GUN_LIMIT_LEFT, GUN_LIMIT_RIGHT)
 end
 
@@ -145,19 +148,29 @@ local function triggerAction(actionKey: string): ()
 		-- Tay súng: gióng tay theo crosshair trước, khớp vai giới hạn (45° trái / 100° phải) nên phần vượt thì thân xoay bù;
 		-- tới CUỐI đoạn gióng mới nổ súng, đạn đi theo hướng KHẨU SÚNG
 		local ch = localPlayer.Character
-		local arm = if ch then ch:FindFirstChild("Right Arm") else nil
+		-- Hai tay hai súng: server quyết định tay kế tiếp (attr GsNextHand), hết đạn tay đó thì đổi tay
+		local hand = "R"
+		if ch then
+			hand = if ch:GetAttribute("GsNextHand") == "L" then "L" else "R"
+			if (ch:GetAttribute("GsAmmo" .. hand) or 6) <= 0 then
+				hand = if hand == "L" then "R" else "L"
+			end
+		end
+		local armName = if hand == "L" then "Left Arm" else "Right Arm"
+		local shotName = if hand == "L" then "G_ShotL" else "G_Shot"
+		local arm = if ch then ch:FindFirstChild(armName) else nil
 		if ch and arm and arm:IsA("BasePart") and ch:GetAttribute("ClassId") == "Gunslinger" and ch:GetAttribute("GsJudgeMode") ~= true then
 			if gunFirePending then
 				return
 			end
 			gunFirePending = true
-			local delta = gunTurnNeeded(AnimationController.GetGunAimDir(ch) or aimDir)
+			local delta = gunTurnNeeded(AnimationController.GetGunAimDir(ch, hand) or aimDir, hand)
 			local turnTime = math.abs(delta) / GUN_TURN_SPEED
-			local prog = AnimationController.GetActionProgress(ch, "G_Shot")
+			local prog = AnimationController.GetActionProgress(ch, shotName)
 			local waitTime: number
 			if prog == nil or prog > 0.5 then
 				gunAnimDur = math.max(GUN_ANIM_TIME, (turnTime + 0.04) / GUN_FIRE_AT)
-				AnimationController.PlayAction(ch, "G_Shot", gunAnimDur)
+				AnimationController.PlayAction(ch, shotName, gunAnimDur)
 				waitTime = GUN_FIRE_AT * gunAnimDur
 			else
 				waitTime = math.max((GUN_FIRE_AT - prog) * gunAnimDur, turnTime + 0.04)
@@ -166,7 +179,7 @@ local function triggerAction(actionKey: string): ()
 			task.delay(waitTime, function()
 				gunFirePending = false
 				local curChar = localPlayer.Character
-				local curArm = if curChar then curChar:FindFirstChild("Right Arm") else nil
+				local curArm = if curChar then curChar:FindFirstChild(armName) else nil
 				if curChar ~= ch or not curArm or not curArm:IsA("BasePart") then
 					return
 				end
@@ -174,7 +187,7 @@ local function triggerAction(actionKey: string): ()
 				local gunDir = -curArm.CFrame.UpVector
 				local muzzle = (curArm.CFrame * CFrame.new(0, -2.05, -0.06)).Position
 				HudController.TriggerCrosshairBloom(7)
-				combatActionRemote:FireServer({ Action = "M1", AimDir = liveAim, GunDir = gunDir, Muzzle = muzzle })
+				combatActionRemote:FireServer({ Action = "M1", AimDir = liveAim, GunDir = gunDir, Muzzle = muzzle, Hand = hand })
 			end)
 			return
 		end

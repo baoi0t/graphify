@@ -162,6 +162,24 @@ local SHOT = {
 	F(1, REST),
 }
 
+-- Phát bắn TAY TRÁI (đối xứng G_Shot): tay trái gióng, tay phải thả lỏng; trục vai trái: Z âm = tiến, lsz âm = dạng ra ngoài
+local LBASE = { rw = 8, nw = -8, lsx = 84, lsy = -6, lsz = -4, rsx = -8, rsy = 0, rsz = 14, lhx = 10, lhz = -6, rhx = -8, rhz = 6 }
+local function FL(t, over)
+	local o = table.clone(LBASE)
+	for k, val in over do
+		o[k] = val
+	end
+	return F(t, o)
+end
+local SHOTL = {
+	F(0, REST),
+	FL(0.2, { out = true }),
+	FL(0.28, { out = true, lsx = 98, rp = 2, np = -2 }),
+	FL(0.42, { lsx = 86 }),
+	FL(0.6, {}),
+	F(1, REST),
+}
+
 local ROLL = {
 	F(0, {}),
 	F(0.15, { rp = -10, ry = -0.25, lhx = 40, rhx = 40, lsx = 40, rsx = 60 }),
@@ -181,6 +199,8 @@ local THROW = {
 function GunslingerAnimations.ComputeAction(name, p, t, _side, _intensity)
 	if name == "G_Shot" then
 		return sample(SHOT, p)
+	elseif name == "G_ShotL" then
+		return sample(SHOTL, p)
 	elseif name == "G_Roll" then
 		return sample(ROLL, p)
 	elseif name == "G_Throw" then

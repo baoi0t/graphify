@@ -451,7 +451,7 @@ end
 -- Phủ lên mọi đòn đánh/chiêu (kiểu Battlegrounds): bước chân, lao người, hạ trọng tâm, mở rộng chân khi ra đòn
 ----------------------------------------------------------------
 local function combatOverlay(actionName: string, p: number, pose: PoseOffsets): (PoseOffsets, number)
-	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") or actionName == "G_Shot" or actionName == "DirectionRecover" then
+	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") or actionName == "G_Shot" or actionName == "G_ShotL" or actionName == "DirectionRecover" then
 		return pose, 0
 	end
 	local b = math.sin(math.clamp(p, 0, 1) * math.pi)
@@ -604,7 +604,7 @@ local GUN_YAW_LEFT = math.rad(45)
 local GUN_YAW_RIGHT = math.rad(100)
 
 -- Hướng thế giới từ vai súng tới điểm crosshair (local: raycast camera; người khác: attr GsAimDir do server đặt)
-local function gunAimDir(model: Model): Vector3?
+local function gunAimDir(model: Model, hand: string?): Vector3?
 	if model == Players.LocalPlayer.Character then
 		local cam = Workspace.CurrentCamera
 		local torso = model:FindFirstChild("Torso")
@@ -622,7 +622,7 @@ local function gunAimDir(model: Model): Vector3?
 		local look = cam.CFrame.LookVector
 		local res = Workspace:Raycast(cam.CFrame.Position, look * 500, params)
 		local pt = if res then res.Position else cam.CFrame.Position + look * 500
-		local shoulder = torso.CFrame:PointToWorldSpace(Vector3.new(1.5, 0.5, 0))
+		local shoulder = torso.CFrame:PointToWorldSpace(Vector3.new(if hand == "L" then -1.5 else 1.5, 0.5, 0))
 		local d = pt - shoulder
 		if d.Magnitude > 4 then
 			return d.Unit
@@ -637,8 +637,8 @@ local function gunAimDir(model: Model): Vector3?
 end
 
 -- Dùng cho CombatController: hướng từ vai súng tới điểm crosshair (cùng cách cánh tay góng) để tính góc thân phải xoay bù
-function AnimationController.GetGunAimDir(character: Model): Vector3?
-	return gunAimDir(character)
+function AnimationController.GetGunAimDir(character: Model, hand: string?): Vector3?
+	return gunAimDir(character, hand)
 end
 
 local function updateModelAnimation(model: Model, isDummy: boolean, now: number, dt: number): ()
@@ -657,11 +657,12 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 		else
 			local basePose = computeActionPose(act.Name, p, now, act.SideSign, act.Intensity)
 			local finalPose, extra = combatOverlay(act.Name, p, basePose)
-			if act.Name == "G_Shot" then
+			if act.Name == "G_Shot" or act.Name == "G_ShotL" then
+				local isL = act.Name == "G_ShotL"
 				-- Tay sung giuong huong toi diem crosshair: cong goc ngang/cui khi da giong, tha dan ve 0 khi cup tay
 				local w = math.clamp(p / 0.2, 0, 1) * (1 - math.clamp((p - 0.6) / 0.4, 0, 1))
 				local pitch, yaw = 0, 0
-				local aimDir = gunAimDir(model)
+				local aimDir = gunAimDir(model, if isL then "L" else "R")
 				local gunRoot = model:FindFirstChild("HumanoidRootPart")
 				if aimDir and gunRoot and gunRoot:IsA("BasePart") then
 					pitch = math.clamp(math.asin(math.clamp(aimDir.Y, -1, 1)), math.rad(-70), math.rad(70))
@@ -670,12 +671,16 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 					if flat.Magnitude > 0.05 and fwd.Magnitude > 0.05 then
 						-- phi: + = sang phải (ra ngoài với tay phải), - = chéo qua ngực
 						local phi = math.atan2(flat.Unit:Dot(gunRoot.CFrame.RightVector), flat.Unit:Dot(fwd.Unit))
-						yaw = math.clamp(phi, -GUN_YAW_LEFT, GUN_YAW_RIGHT)
+						yaw = if isL then math.clamp(phi, -GUN_YAW_RIGHT, GUN_YAW_LEFT) else math.clamp(phi, -GUN_YAW_LEFT, GUN_YAW_RIGHT)
 					end
 				end
 				finalPose = table.clone(finalPose)
 				-- ngẩng/cúi trong mặt phẳng cánh tay, rồi quét ngang quanh trục dọc thân (joint Y; +Y = quét sang trái nên đổi dấu)
-				finalPose.RightShoulder = CFrame.Angles(0, -w * yaw, 0) * (finalPose.RightShoulder * CFrame.Angles(0, 0, w * (pitch - math.rad(4))))
+				if isL then
+					finalPose.LeftShoulder = CFrame.Angles(0, -w * yaw, 0) * (finalPose.LeftShoulder * CFrame.Angles(0, 0, -w * (pitch - math.rad(4))))
+				else
+					finalPose.RightShoulder = CFrame.Angles(0, -w * yaw, 0) * (finalPose.RightShoulder * CFrame.Angles(0, 0, w * (pitch - math.rad(4))))
+				end
 			end
 			applyPose(joints, finalPose, 1 - math.exp(-34 * dt), extra)
 		end

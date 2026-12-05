@@ -264,9 +264,10 @@ function GunslingerVfx.Shot(data)
 		if typeof(dir) == "Vector3" then
 			char:SetAttribute("GsAimPitch", math.asin(math.clamp(dir.Unit.Y, -1, 1)))
 		end
-		local prog = AnimationController.GetActionProgress(char, "G_Shot")
+		local shotName = if data.Hand == "L" then "G_ShotL" else "G_Shot"
+		local prog = AnimationController.GetActionProgress(char, shotName)
 		if prog == nil or (prog > 0.45 and not isLocal(char)) then
-			AnimationController.PlayAction(char, "G_Shot", 0.55, if isLocal(char) then 0.05 else 0.1)
+			AnimationController.PlayAction(char, shotName, 0.55, if isLocal(char) then 0.05 else 0.1)
 		end
 	end
 	if isLocal(char) then
