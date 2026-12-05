@@ -34,7 +34,17 @@ local function triggerAction(actionKey: string): ()
 	if actionKey == "M1" then
 		faceAimLocally(aimDir)
 		HudController.TriggerCrosshairBloom(7)
-		combatActionRemote:FireServer({ Action = "M1", AimDir = aimDir })
+		local m1Payload: any = { Action = "M1", AimDir = aimDir }
+		local m1Char = localPlayer.Character
+		if m1Char and m1Char:GetAttribute("ClassId") == "Gunslinger" then
+			-- Súng bắn theo hướng KHẨU SÚNG (tay chĩa tới điểm crosshair), không bắn thẳng theo crosshair
+			local muzzle, gunDir = AnimationController.GetGunAim(m1Char)
+			if muzzle and gunDir then
+				m1Payload.Muzzle = muzzle
+				m1Payload.GunDir = gunDir
+			end
+		end
+		combatActionRemote:FireServer(m1Payload)
 	elseif actionKey == "Dash" or actionKey == "Shift" then
 		local moveDir = Vector3.zero
 		local character = localPlayer.Character

@@ -153,6 +153,13 @@ local SHOT = {
 	F(1, {}),
 }
 
+local AIM = {
+	F(0, {}),
+	F(0.1, { out = true, rp = -3, np = 2 }),
+	F(0.8, { rp = -2, np = 1 }),
+	F(1, {}),
+}
+
 local ROLL = {
 	F(0, {}),
 	F(0.15, { rp = -10, ry = -0.25, lhx = 40, rhx = 40, lsx = 40, rsx = 60 }),
@@ -170,7 +177,9 @@ local THROW = {
 }
 
 function GunslingerAnimations.ComputeAction(name, p, t, _side, _intensity)
-	if name == "G_Shot" then
+	if name == "G_Aim" then
+		return sample(AIM, p)
+	elseif name == "G_Shot" then
 		return sample(SHOT, p)
 	elseif name == "G_Roll" then
 		return sample(ROLL, p)
@@ -196,6 +205,104 @@ function GunslingerAnimations.ComputeAction(name, p, t, _side, _intensity)
 		)
 	end
 	return nil
+end
+
+----------------------------------------------------------------
+-- NGẮM TAY SÚNG: cánh tay chĩa thẳng tới điểm crosshair, súng bắn theo hướng khẩu súng
+----------------------------------------------------------------
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local localPlayer = Players.LocalPlayer
+
+local MUZZLE_DIST = 2.05 -- từ vai tới nòng súng dọc theo cánh tay
+
+local function camAimPoint(character)
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return nil, nil
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ex = { character }
+	local vfx = Workspace:FindFirstChild("CombatVFX")
+	if vfx then
+		table.insert(ex, vfx)
+	end
+	params.FilterDescendantsInstances = ex
+	local look = cam.CFrame.LookVector
+	local res = Workspace:Raycast(cam.CFrame.Position, look * 500, params)
+	local pt = if res then res.Position else cam.CFrame.Position + look * 500
+	return pt, look
+end
+
+local function minimalRotation(from, to)
+	local dot = from:Dot(to)
+	if dot > 0.99999 then
+		return CF()
+	end
+	if dot < -0.99999 then
+		return A(math.pi, 0, 0)
+	end
+	return CFrame.fromAxisAngle(from:Cross(to).Unit, math.acos(clamp(dot, -1, 1)))
+end
+
+-- Giải hướng ngắm: trả về (vị trí vai, hướng ngắm trong hệ torso đã giới hạn không chĩa ra sau lưng, torso)
+local function solveAim(character, baseC0)
+	local torso = character:FindFirstChild("Torso")
+	if not torso or not torso:IsA("BasePart") or not baseC0 then
+		return nil
+	end
+	local shoulder = torso.CFrame:PointToWorldSpace(baseC0.Position)
+	local dir = nil
+	if character == localPlayer.Character then
+		local pt, look = camAimPoint(character)
+		if pt and (pt - shoulder).Magnitude > 5 then
+			dir = (pt - shoulder).Unit
+		else
+			dir = look
+		end
+	else
+		local a = character:GetAttribute("GsAimDir")
+		if typeof(a) == "Vector3" and a.Magnitude > 0.1 then
+			dir = a.Unit
+		end
+	end
+	dir = dir or torso.CFrame.LookVector
+	local dT = torso.CFrame:VectorToObjectSpace(dir)
+	if -dT.Z < 0.25 then
+		local xy = Vector3.new(dT.X, dT.Y, 0)
+		xy = if xy.Magnitude > 0.001 then xy.Unit else Vector3.new(0, 1, 0)
+		dT = (xy * 0.968 + Vector3.new(0, 0, -0.25)).Unit
+	end
+	return shoulder, dT, torso
+end
+
+-- Vị trí nòng + hướng khẩu súng (thế giới) tại thời điểm này, dùng để gửi lên server khi bắn
+function GunslingerAnimations.GetGunAim(character, baseC0)
+	local shoulder, dT, torso = solveAim(character, baseC0)
+	if not shoulder then
+		return nil, nil
+	end
+	local dir = torso.CFrame:VectorToWorldSpace(dT)
+	return shoulder + dir * MUZZLE_DIST, dir
+end
+
+-- Xoay vai phải thay cho pose (đã gồm độ dạng vai) khi đang ở hành động G_Aim; nil nếu không áp dụng
+function GunslingerAnimations.AimedShoulder(character, baseC0, actionName, p, poseR)
+	if actionName ~= "G_Aim" then
+		return nil
+	end
+	local shoulder, dT = solveAim(character, baseC0)
+	if not shoulder then
+		return nil
+	end
+	-- Giật nòng lên khi nổ súng
+	local kick = rad(12) * seg(p, 0, 0.05) * (1 - seg(p, 0.05, 0.3)) ^ 2
+	dT = A(kick, 0, 0) * dT
+	local dl = baseC0:VectorToObjectSpace(dT)
+	local aimR = minimalRotation(Vector3.new(0, -1, 0), dl.Unit)
+	local w = 1 - ease(seg(p, 0.8, 1))
+	return poseR:Lerp(aimR, w)
 end
 
 return GunslingerAnimations

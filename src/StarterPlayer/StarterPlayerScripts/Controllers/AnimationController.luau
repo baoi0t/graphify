@@ -456,8 +456,14 @@ local function combatOverlay(actionName: string, p: number, pose: PoseOffsets): 
 	}, b
 end
 
-local function applyPose(joints: JointMap, target: PoseOffsets, alpha: number, stanceExtra: number?): ()
+local function applyPose(joints: JointMap, target: PoseOffsets, alpha: number, stanceExtra: number?, aimFn: ((CFrame) -> CFrame?)?): ()
 	target = separateLimbs(target, stanceExtra or 0)
+	if aimFn then
+		local aimed = aimFn(target.RightShoulder)
+		if aimed then
+			target.RightShoulder = aimed
+		end
+	end
 	if joints.Root then
 		joints.Root.C0 = joints.Root.C0:Lerp(getBaseC0(joints.Root) * target.Root, alpha)
 	end
@@ -476,6 +482,15 @@ local function applyPose(joints: JointMap, target: PoseOffsets, alpha: number, s
 	if joints.RightHip then
 		joints.RightHip.C0 = joints.RightHip.C0:Lerp(getBaseC0(joints.RightHip) * target.RightHip, alpha)
 	end
+end
+
+-- Vị trí nòng + hướng khẩu súng của Tay Súng (cánh tay chĩa tới điểm crosshair)
+function AnimationController.GetGunAim(character: Model): (Vector3?, Vector3?)
+	local joints = getJoints(character)
+	if not joints.RightShoulder then
+		return nil, nil
+	end
+	return (GunslingerAnimations :: any).GetGunAim(character, getBaseC0(joints.RightShoulder))
 end
 
 function AnimationController.PlayAction(character: Model, actionName: string, duration: number): ()
@@ -553,7 +568,15 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 		else
 			local basePose = computeActionPose(act.Name, p, now, act.SideSign, act.Intensity)
 			local finalPose, extra = combatOverlay(act.Name, p, basePose)
-			applyPose(joints, finalPose, 1 - math.exp(-34 * dt), extra)
+			local aimFn: ((CFrame) -> CFrame?)? = nil
+			if act.Name == "G_Aim" and joints.RightShoulder then
+				local baseC0 = getBaseC0(joints.RightShoulder)
+				local actName = act.Name
+				aimFn = function(poseR: CFrame): CFrame?
+					return (GunslingerAnimations :: any).AimedShoulder(model, baseC0, actName, p, poseR)
+				end
+			end
+			applyPose(joints, finalPose, 1 - math.exp(-34 * dt), extra, aimFn)
 		end
 	else
 		if isDummy then

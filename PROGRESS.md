@@ -13,10 +13,12 @@
 - (12-05 chat 13) CHUỘT PHẢI = Action "Guard": CombatController (MouseButton2 khi cursor khóa) → CombatService.handleGuard; <X>Config.RightClick {Kind, Cooldown, Invuln, Reduction, ReductionTime, Speed, Duration, Color}; Brawler/Chrono/Omni = Parry (bất tử ngắn + giảm sát thương), Gunslinger/Phantom = Evade (lướt né + bất tử ngắn); VFX "GuardVfx" (CombatController.playGuardVfx). Playtest cả 5 class OK (inv/dr/moved đúng, console sạch). Lưu ý: BrawlerConfig có table.freeze → thêm field TRƯỚC freeze
 
 ## In Progress
+- (12-05 chat 14) ĐÃ SỬA (mã qua loadstring, CHƯA playtest/xem bằng mắt) anim Gunslinger M1 (action mới "G_Aim" 0.7s, GunslingerAnimations.AimedShoulder/GetGunAim, AnimationController.GetGunAim): tay súng chĩa thẳng tới điểm crosshair (giải IK theo C0 gốc, G_Aim giữ 0.7s) + đạn bắn theo hướng KHẨU SÚNG (client gửi GunDir/Muzzle trong payload M1; server dùng muzzle+GunDir, set attr GsAimDir cho client khác). Sửa: GunslingerAnimations, AnimationController, CombatController, GunslingerService, GunslingerVfx. Cần playtest xem bằng mắt
 - Chưa xem bằng mắt: chạy/ngồi/bò/nhảy/rơi, overlay chiến đấu lệch tay chân?, VFX Guard, VFX/anim Omni+Chrono
 - Rủi ro: skill server đặt WalkSpeed tạm có thể xung đột Crouching (đã hook attr BaseWalkSpeed); IsInvulnerable của Dash/Guard có thể cắt nhau (Guard dùng GuardToken, Dash thì không)
 
 ## Next Step
+- Playtest Gunslinger M1: tay chĩ đúng điểm crosshair (nhìn lên/xuống), tia đạn xuất phát từ nòng, trúng theo hướng súng; nếu tay lệch/xoáy thì chỉnh twist trong minimalRotation; nếu nòng lệch chỉnh MUZZLE_DIST (2.05)
 - Sao lưu (user): File->Download a Copy game.rbxl vào Desktop\Roblox-Git, nhắn 'Đã lưu' để chạy sync.bat. Studio đang Edit (đã Stop)
 - Công tắc R6/R15 (attr AvatarRig) CHƯA làm: toàn bộ game dựng trên R6 (BuildRig, ApplyOverlay theo tên Torso/Left Arm, KFS R6) → cần thiết kế riêng, không làm nút giả
 - Hào quang/hạt đẹp hơn: cần mắt người xem rồi chỉnh

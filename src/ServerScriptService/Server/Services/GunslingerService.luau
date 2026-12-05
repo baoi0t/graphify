@@ -113,7 +113,7 @@ end
 ----------------------------------------------------------------
 -- Đòn đánh thường: súng lục 6 viên
 ----------------------------------------------------------------
-local function handleM1(player, character, aimDir)
+local function handleM1(player, character, aimDir, payload)
 	-- Đang ở chế độ ngắm F: chuột trái = xả đạn vào các mục tiêu đã khóa
 	local jst = judgeStates[character]
 	if jst then
@@ -147,12 +147,30 @@ local function handleM1(player, character, aimDir)
 	character:SetAttribute("ActionLockUntil", now + cd * 0.55)
 	ctx.SetCooldown(player, "M1", cd)
 
-	local aim = getAim(root, aimDir)
+	local flatAim = getAim(root, aimDir)
+	local aim = flatAim -- hướng bắn thật = hướng KHẨU SÚNG (3D) do client gửi; mặc định = hướng ngang
 	local origin = shotOrigin(root)
-	local target, hitPos = castShot(character, origin + aim * 1.5, aim, cfg.Range, cfg.Radius)
+	local fromMuzzle = false
+	local gunDir = if payload then payload.GunDir else nil
+	local muzzle = if payload then payload.Muzzle else nil
+	if typeof(gunDir) == "Vector3" and typeof(muzzle) == "Vector3" and gunDir.Magnitude > 0.5 and gunDir.Magnitude < 1.5 then
+		local d = gunDir.Unit
+		-- Chống gian lận: nòng phải gần thân, hướng súng không được quay ngược khỏi hướng nhìn
+		if (muzzle - root.Position).Magnitude <= 8 and d:Dot(flatAim) > -0.1 then
+			aim, origin, fromMuzzle = d, muzzle, true
+		end
+	end
+	local target, hitPos = castShot(character, if fromMuzzle then origin else origin + aim * 1.5, aim, cfg.Range, cfg.Radius)
+	local knockDir = flatAim
+	local flatShot = Vector3.new(aim.X, 0, aim.Z)
+	if flatShot.Magnitude > 0.05 then
+		knockDir = flatShot.Unit
+	end
+	-- Cho client khác biết hướng cánh tay súng
+	character:SetAttribute("GsAimDir", aim)
 
 	ctx.FireAll({
-		Type = "GsShot", Character = character, Origin = origin, Dir = aim, HitPos = hitPos,
+		Type = "GsShot", Character = character, Origin = origin, Dir = aim, HitPos = hitPos, FromMuzzle = fromMuzzle,
 		Hit = target ~= nil, Step = step, Sixth = sixth, Color = COLOR,
 	})
 
@@ -160,8 +178,7 @@ local function handleM1(player, character, aimDir)
 		local stats = ctx.GetStats(player)
 		local dmg = (cfg.Damage + stats.AD * cfg.AdRatio) * (if sixth then six.DamageMult else 1)
 		ctx.Deal(
-			player, character, target, dmg, aim,
-			if sixth then six.Knock else cfg.KnockbackForce, if sixth then six.KnockUp else 0,
+			player, character, target, dmg, knockDir, if sixth then six.Knock else cfg.KnockbackForce, if sixth then six.KnockUp else 0,
 			if sixth then six.Hitstun else cfg.Hitstun, sixth, nil, true, { Color = COLOR }
 		)
 		addMark(target)
@@ -559,7 +576,7 @@ end
 function GunslingerService.HandleAction(player, character, payload)
 	local action = payload.Action
 	if action == "M1" then
-		handleM1(player, character, payload.AimDir)
+		handleM1(player, character, payload.AimDir, payload)
 	elseif action == "JudgeAim" then
 		-- Client gửi hướng tâm ngắm liên tục khi đang ở chế độ ngắm F
 		local st = judgeStates[character]

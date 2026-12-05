@@ -228,7 +228,7 @@ function GunslingerVfx.Shot(data)
 		return
 	end
 	local origin = if typeof(data.Origin) == "Vector3" then data.Origin else V3(0, 0, 0)
-	local from = muzzlePos(char, origin, dir)
+	local from = if data.FromMuzzle == true then origin else muzzlePos(char, origin, dir)
 	local to = if typeof(data.HitPos) == "Vector3" then data.HitPos else (from + dir * 60)
 	local color = data.Color or GOLD
 	local big = data.Sixth == true or data.Heavy == true
@@ -260,7 +260,11 @@ function GunslingerVfx.Shot(data)
 	end
 
 	if data.NoAnim ~= true and typeof(char) == "Instance" then
-		AnimationController.PlayAction(char, "G_Shot", if big then 0.3 else 0.22)
+		if data.FromMuzzle == true then
+			AnimationController.PlayAction(char, "G_Aim", 0.7)
+		else
+			AnimationController.PlayAction(char, "G_Shot", if big then 0.3 else 0.22)
+		end
 	end
 	if isLocal(char) then
 		CameraController.AddShake(if big then 0.35 else 0.1)
