@@ -278,10 +278,12 @@ end
 -- Nạp đạn: server gửi Delay (chờ khẩu cuối bắn xong) + Duration
 function GunslingerVfx.Reload(data)
 	local char = data.Character
+	print("[GsReloadDbg] recv", typeof(char), char and char.Name, data.Delay, data.Duration)
 	if typeof(char) ~= "Instance" then
 		return
 	end
 	task.delay(data.Delay or 0, function()
+		print("[GsReloadDbg] fire", char.Parent ~= nil)
 		if char.Parent then
 			AnimationController.PlayAction(char, "G_Reload", math.max(data.Duration or 1.6, 0.6), 0.1)
 		end
