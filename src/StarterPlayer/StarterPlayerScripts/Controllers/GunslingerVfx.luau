@@ -260,10 +260,13 @@ function GunslingerVfx.Shot(data)
 	end
 
 	if data.NoAnim ~= true and typeof(char) == "Instance" then
-		if data.FromMuzzle == true then
-			AnimationController.PlayAction(char, "G_Aim", 0.7)
-		else
-			AnimationController.PlayAction(char, "G_Shot", if big then 0.3 else 0.22)
+		-- Nhân vật cục bộ đã gióng tay lúc nhấn chuột: không khởi động lại; người khác bắt đầu từ đoạn đã gióng xong
+		if typeof(dir) == "Vector3" then
+			char:SetAttribute("GsAimPitch", math.asin(math.clamp(dir.Unit.Y, -1, 1)))
+		end
+		local prog = AnimationController.GetActionProgress(char, "G_Shot")
+		if prog == nil or prog > 0.5 then
+			AnimationController.PlayAction(char, "G_Shot", 0.55, if isLocal(char) then 0.05 else 0.1)
 		end
 	end
 	if isLocal(char) then

@@ -31,14 +31,19 @@ end
 -- lsx/lsy/lsz = vai trái, rsx/rsy/rsz = vai phải (tay súng), lhx/lhz = hông trái, rhx/rhz = hông phải
 local KEYS = { "ry", "rz", "rp", "rw", "rr", "np", "nw", "lsx", "lsy", "lsz", "rsx", "rsy", "rsz", "lhx", "lhz", "rhx", "rhz" }
 
+-- Ánh xạ ngữ nghĩa bảng pose -> trục R6 thật (đã đo trên rig):
+--  Root: joint Y = lùi(+)/tiến(-), Z = lên(+)/xuống(-); xoay X = ngả trước, Y = roll nghiêng ngang, Z = yaw trái(+)
+--  Vai/hông: joint Z = tiến/lùi (TRÁI tiến = Z âm, PHẢI tiến = Z dương), joint X = ngang (X âm = dạng ra ngoài)
+-- Nhãn bảng: ry lên(+)/xuống(-), rz tiến(+)/lùi(-), rp ngả trước, rw yaw trái(+), rr roll, nw yaw đầu;
+--  lsx/rsx/lhx/rhx = đà tiến(+)/lùi(-); lsz/rsz/lhz/rhz = dạng ngang (trái: âm = ra ngoài, phải: dương = ra ngoài)
 local function build(v)
 	return pose(
-		CF(0, v.ry, v.rz) * A(rad(v.rp), rad(v.rw), rad(v.rr)),
-		A(rad(v.np), rad(v.nw), 0),
-		A(rad(v.lsx), rad(v.lsy), rad(v.lsz)),
-		A(rad(v.rsx), rad(v.rsy), rad(v.rsz)),
-		A(rad(v.lhx), 0, rad(v.lhz)),
-		A(rad(v.rhx), 0, rad(v.rhz))
+		CF(0, -v.rz, v.ry) * A(rad(v.rp), rad(v.rr), rad(v.rw)),
+		A(rad(v.np), 0, rad(v.nw)),
+		A(rad(v.lsz), rad(v.lsy), -rad(v.lsx)),
+		A(-rad(v.rsz), rad(v.rsy), rad(v.rsx)),
+		A(rad(v.lhz), 0, -rad(v.lhx)),
+		A(-rad(v.rhz), 0, rad(v.rhx))
 	)
 end
 
@@ -121,43 +126,40 @@ function GunslingerAnimations.ComputeLocomotion(character, t)
 		local freq = clamp(speed * 0.55, 7, 14)
 		local swing = sin(t * freq)
 		local stride = clamp(speed / 18, 0.4, 1.2)
-		return pose(
-			CF(0, abs(cos(t * freq)) * 0.14 * stride, 0) * A(rad(10 * stride), rad(-10 + swing * 5), 0),
-			A(rad(-6 * stride), rad(10), 0),
-			A(rad(-swing * 40 * stride + 10), 0, rad(-10)),
-			A(rad(80 + swing * 2), rad(4), rad(6)),
-			A(rad(swing * 46 * stride), 0, 0),
-			A(rad(-swing * 46 * stride), 0, 0)
-		)
+		return build({
+			ry = abs(cos(t * freq)) * 0.14 * stride, rz = 0, rp = 10 * stride, rw = -10 + swing * 5, rr = 0,
+			np = -6 * stride, nw = 10,
+			lsx = -swing * 40 * stride + 10, lsy = 0, lsz = -10,
+			rsx = 80 + swing * 2, rsy = 4, rsz = 6,
+			lhx = swing * 46 * stride, lhz = 0, rhx = -swing * 46 * stride, rhz = 0,
+		})
 	end
 
 	-- Thế đối đầu (duel stance): nghiêng người, tay súng hướng phía trước, tay trái sát bao súng
 	local breath = sin(t * 2.4)
-	return pose(
-		CF(0, breath * 0.04, 0) * A(rad(2), rad(-8), 0),
-		A(rad(-2 + breath), rad(8), 0),
-		A(rad(-8 + breath * 2), 0, rad(-14)),
-		A(rad(84 + breath * 2), rad(6), rad(4)),
-		A(rad(-8), 0, rad(-6)),
-		A(rad(10), 0, rad(6))
-	)
+	return build({
+		ry = breath * 0.04, rz = 0, rp = 2, rw = -8, rr = 0,
+		np = -2 + breath, nw = 8,
+		lsx = -8 + breath * 2, lsy = 0, lsz = -14,
+		rsx = 84 + breath * 2, rsy = 6, rsz = 4,
+		lhx = -8, lhz = -6, rhx = 10, rhz = 6,
+	})
 end
 
 ----------------------------------------------------------------
 -- Chiêu thức
 ----------------------------------------------------------------
-local SHOT = {
-	F(0, {}),
-	F(0.15, { out = true, rsx = 108, rp = -5, np = 3 }),
-	F(0.5, { rsx = 92, rp = -2 }),
-	F(1, {}),
-}
 
-local AIM = {
-	F(0, {}),
-	F(0.1, { out = true, rp = -3, np = 2 }),
-	F(0.8, { rp = -2, np = 1 }),
-	F(1, {}),
+-- Phát bắn M1: vào thế khụy (KNEEL) rồi giữ vững, giật tay súng nhẹ ở đầu
+-- Thứ tự: GIÓNG tay thẳng ra trước (0 -> 0.2) -> BẮN giật (0.2 -> 0.3) -> giữ ngắn -> THẢ LỎG tay về tư thế nghỉ (0.6 -> 1)
+local REST = { rw = 0, nw = 0, lsx = 0, lsz = 0, rsx = 0, rsy = 0, rsz = 0, lhx = 0, lhz = 0, rhx = 0, rhz = 0 }
+local SHOT = {
+	F(0, REST),
+	F(0.2, { out = true }),
+	F(0.28, { out = true, rsx = 98, rp = 2, np = -2 }),
+	F(0.42, { rsx = 86 }),
+	F(0.6, {}),
+	F(1, REST),
 }
 
 local ROLL = {
@@ -177,9 +179,7 @@ local THROW = {
 }
 
 function GunslingerAnimations.ComputeAction(name, p, t, _side, _intensity)
-	if name == "G_Aim" then
-		return sample(AIM, p)
-	elseif name == "G_Shot" then
+	if name == "G_Shot" then
 		return sample(SHOT, p)
 	elseif name == "G_Roll" then
 		return sample(ROLL, p)
@@ -205,104 +205,6 @@ function GunslingerAnimations.ComputeAction(name, p, t, _side, _intensity)
 		)
 	end
 	return nil
-end
-
-----------------------------------------------------------------
--- NGẮM TAY SÚNG: cánh tay chĩa thẳng tới điểm crosshair, súng bắn theo hướng khẩu súng
-----------------------------------------------------------------
-local Players = game:GetService("Players")
-local Workspace = game:GetService("Workspace")
-local localPlayer = Players.LocalPlayer
-
-local MUZZLE_DIST = 2.05 -- từ vai tới nòng súng dọc theo cánh tay
-
-local function camAimPoint(character)
-	local cam = Workspace.CurrentCamera
-	if not cam then
-		return nil, nil
-	end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	local ex = { character }
-	local vfx = Workspace:FindFirstChild("CombatVFX")
-	if vfx then
-		table.insert(ex, vfx)
-	end
-	params.FilterDescendantsInstances = ex
-	local look = cam.CFrame.LookVector
-	local res = Workspace:Raycast(cam.CFrame.Position, look * 500, params)
-	local pt = if res then res.Position else cam.CFrame.Position + look * 500
-	return pt, look
-end
-
-local function minimalRotation(from, to)
-	local dot = from:Dot(to)
-	if dot > 0.99999 then
-		return CF()
-	end
-	if dot < -0.99999 then
-		return A(math.pi, 0, 0)
-	end
-	return CFrame.fromAxisAngle(from:Cross(to).Unit, math.acos(clamp(dot, -1, 1)))
-end
-
--- Giải hướng ngắm: trả về (vị trí vai, hướng ngắm trong hệ torso đã giới hạn không chĩa ra sau lưng, torso)
-local function solveAim(character, baseC0)
-	local torso = character:FindFirstChild("Torso")
-	if not torso or not torso:IsA("BasePart") or not baseC0 then
-		return nil
-	end
-	local shoulder = torso.CFrame:PointToWorldSpace(baseC0.Position)
-	local dir = nil
-	if character == localPlayer.Character then
-		local pt, look = camAimPoint(character)
-		if pt and (pt - shoulder).Magnitude > 5 then
-			dir = (pt - shoulder).Unit
-		else
-			dir = look
-		end
-	else
-		local a = character:GetAttribute("GsAimDir")
-		if typeof(a) == "Vector3" and a.Magnitude > 0.1 then
-			dir = a.Unit
-		end
-	end
-	dir = dir or torso.CFrame.LookVector
-	local dT = torso.CFrame:VectorToObjectSpace(dir)
-	if -dT.Z < 0.25 then
-		local xy = Vector3.new(dT.X, dT.Y, 0)
-		xy = if xy.Magnitude > 0.001 then xy.Unit else Vector3.new(0, 1, 0)
-		dT = (xy * 0.968 + Vector3.new(0, 0, -0.25)).Unit
-	end
-	return shoulder, dT, torso
-end
-
--- Vị trí nòng + hướng khẩu súng (thế giới) tại thời điểm này, dùng để gửi lên server khi bắn
-function GunslingerAnimations.GetGunAim(character, baseC0)
-	local shoulder, dT, torso = solveAim(character, baseC0)
-	if not shoulder then
-		return nil, nil
-	end
-	local dir = torso.CFrame:VectorToWorldSpace(dT)
-	return shoulder + dir * MUZZLE_DIST, dir
-end
-
--- Xoay vai phải thay cho pose (đã gồm độ dạng vai) khi đang ở hành động G_Aim; nil nếu không áp dụng
-function GunslingerAnimations.AimedShoulder(character, baseC0, actionName, p, poseR)
-	if actionName ~= "G_Aim" then
-		return nil
-	end
-	local shoulder, dT = solveAim(character, baseC0)
-	if not shoulder then
-		return nil
-	end
-	-- Giật nòng lên khi nổ súng
-	local kick = rad(12) * seg(p, 0, 0.05) * (1 - seg(p, 0.05, 0.3)) ^ 2
-	dT = A(kick, 0, 0) * dT
-	local dl = baseC0:VectorToObjectSpace(dT)
-	local aimR = minimalRotation(Vector3.new(0, -1, 0), dl.Unit)
-	local w = 1 - ease(seg(p, 0.8, 1))
-	return poseR:Lerp(aimR, w)
 end
 
 return GunslingerAnimations

@@ -437,7 +437,7 @@ end
 -- Phủ lên mọi đòn đánh/chiêu (kiểu Battlegrounds): bước chân, lao người, hạ trọng tâm, mở rộng chân khi ra đòn
 ----------------------------------------------------------------
 local function combatOverlay(actionName: string, p: number, pose: PoseOffsets): (PoseOffsets, number)
-	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") then
+	if string.sub(actionName, 1, 3) == "Hit" or actionName == "Dash" or string.find(actionName, "Transform") or string.find(actionName, "Morph") or actionName == "G_Shot" then
 		return pose, 0
 	end
 	local b = math.sin(math.clamp(p, 0, 1) * math.pi)
@@ -484,19 +484,23 @@ local function applyPose(joints: JointMap, target: PoseOffsets, alpha: number, s
 	end
 end
 
--- Vị trí nòng + hướng khẩu súng của Tay Súng (cánh tay chĩa tới điểm crosshair)
-function AnimationController.GetGunAim(character: Model): (Vector3?, Vector3?)
-	local joints = getJoints(character)
-	if not joints.RightShoulder then
-		return nil, nil
+-- Tiến độ (0..1) của hành động đang chạy trên nhân vật; nil nếu không chạy hành động đó
+function AnimationController.GetActionProgress(character: Model, actionName: string): number?
+	local act = activeActions[character]
+	if not act or act.Name ~= actionName then
+		return nil
 	end
-	return (GunslingerAnimations :: any).GetGunAim(character, getBaseC0(joints.RightShoulder))
+	local p = (os.clock() - act.StartTime) / math.max(act.Duration, 0.05)
+	if p >= 1 then
+		return nil
+	end
+	return p
 end
 
-function AnimationController.PlayAction(character: Model, actionName: string, duration: number): ()
+function AnimationController.PlayAction(character: Model, actionName: string, duration: number, startOffset: number?): ()
 	activeActions[character] = {
 		Name = actionName,
-		StartTime = os.clock(),
+		StartTime = os.clock() - (startOffset or 0),
 		Duration = duration,
 		SideSign = 1,
 		Intensity = 1,
@@ -552,6 +556,35 @@ local function restoreJoints(joints: JointMap, alpha: number): ()
 	end
 end
 
+-- Goc ngang (rad) tu vai sung toi diem dat crosshair; nguoi khac dung attr cuc bo GsAimPitch (dat trong GunslingerVfx.Shot)
+local function gunAimPitch(model: Model): number
+	if model == Players.LocalPlayer.Character then
+		local cam = Workspace.CurrentCamera
+		local torso = model:FindFirstChild("Torso")
+		if cam and torso and torso:IsA("BasePart") then
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			local ex: { Instance } = { model }
+			local vfx = Workspace:FindFirstChild("CombatVFX")
+			if vfx then
+				table.insert(ex, vfx)
+			end
+			params.FilterDescendantsInstances = ex
+			local look = cam.CFrame.LookVector
+			local res = Workspace:Raycast(cam.CFrame.Position, look * 500, params)
+			local pt = if res then res.Position else cam.CFrame.Position + look * 500
+			local shoulder = torso.CFrame:PointToWorldSpace(Vector3.new(1.5, 0.5, 0))
+			local d = pt - shoulder
+			if d.Magnitude > 4 then
+				return math.asin(math.clamp(d.Unit.Y, -1, 1))
+			end
+			return math.asin(math.clamp(look.Y, -1, 1))
+		end
+		return 0
+	end
+	return (model:GetAttribute("GsAimPitch") :: number?) or 0
+end
+
 local function updateModelAnimation(model: Model, isDummy: boolean, now: number, dt: number): ()
 	local joints = getJoints(model)
 	local act = activeActions[model]
@@ -568,15 +601,14 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 		else
 			local basePose = computeActionPose(act.Name, p, now, act.SideSign, act.Intensity)
 			local finalPose, extra = combatOverlay(act.Name, p, basePose)
-			local aimFn: ((CFrame) -> CFrame?)? = nil
-			if act.Name == "G_Aim" and joints.RightShoulder then
-				local baseC0 = getBaseC0(joints.RightShoulder)
-				local actName = act.Name
-				aimFn = function(poseR: CFrame): CFrame?
-					return (GunslingerAnimations :: any).AimedShoulder(model, baseC0, actName, p, poseR)
-				end
+			if act.Name == "G_Shot" then
+				-- Tay sung giuong huong toi diem crosshair: cong goc ngang/cui khi da giong, tha dan ve 0 khi cup tay
+				local w = math.clamp(p / 0.2, 0, 1) * (1 - math.clamp((p - 0.6) / 0.4, 0, 1))
+				local pitch = math.clamp(gunAimPitch(model), math.rad(-70), math.rad(70))
+				finalPose = table.clone(finalPose)
+				finalPose.RightShoulder = finalPose.RightShoulder * CFrame.Angles(0, 0, w * (pitch - math.rad(4)))
 			end
-			applyPose(joints, finalPose, 1 - math.exp(-34 * dt), extra, aimFn)
+			applyPose(joints, finalPose, 1 - math.exp(-34 * dt), extra)
 		end
 	else
 		if isDummy then

@@ -3,7 +3,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
 
 local controllersFolder = script.Parent
 local AnimationController = require(controllersFolder:WaitForChild("AnimationController") :: ModuleScript)
@@ -21,6 +20,10 @@ local localPlayer = Players.LocalPlayer
 local combatActionRemote: RemoteEvent
 local combatEffectRemote: RemoteEvent
 
+local GUN_ANIM_TIME = 0.55 -- phải khớp thời lượng G_Shot
+local GUN_FIRE_AT = 0.24 -- tiến độ (0..1) khi cánh tay gióng xong và nổ súng
+local gunFirePending = false
+
 local function faceAimLocally(aimDir: Vector3): ()
 	local character = localPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -33,18 +36,37 @@ local function triggerAction(actionKey: string): ()
 	local aimDir = CameraController.GetAimDirection()
 	if actionKey == "M1" then
 		faceAimLocally(aimDir)
-		HudController.TriggerCrosshairBloom(7)
-		local m1Payload: any = { Action = "M1", AimDir = aimDir }
-		local m1Char = localPlayer.Character
-		if m1Char and m1Char:GetAttribute("ClassId") == "Gunslinger" then
-			-- Súng bắn theo hướng KHẨU SÚNG (tay chĩa tới điểm crosshair), không bắn thẳng theo crosshair
-			local muzzle, gunDir = AnimationController.GetGunAim(m1Char)
-			if muzzle and gunDir then
-				m1Payload.Muzzle = muzzle
-				m1Payload.GunDir = gunDir
+		-- Tay súng: gióng tay trước, tới CUỐI đoạn gióng mới nổ súng, đạn đi theo hướng KHẨU SÚNG (không theo crosshair)
+		local ch = localPlayer.Character
+		local arm = if ch then ch:FindFirstChild("Right Arm") else nil
+		if ch and arm and arm:IsA("BasePart") and ch:GetAttribute("ClassId") == "Gunslinger" and ch:GetAttribute("GsJudgeMode") ~= true then
+			if gunFirePending then
+				return
 			end
+			gunFirePending = true
+			local prog = AnimationController.GetActionProgress(ch, "G_Shot")
+			if prog == nil or prog > 0.5 then
+				AnimationController.PlayAction(ch, "G_Shot", GUN_ANIM_TIME)
+				prog = 0
+			end
+			local waitTime = math.max(0, (GUN_FIRE_AT - (prog :: number)) * GUN_ANIM_TIME)
+			task.delay(waitTime, function()
+				gunFirePending = false
+				local curChar = localPlayer.Character
+				local curArm = if curChar then curChar:FindFirstChild("Right Arm") else nil
+				if curChar ~= ch or not curArm or not curArm:IsA("BasePart") then
+					return
+				end
+				local liveAim = CameraController.GetAimDirection()
+				local gunDir = -curArm.CFrame.UpVector
+				local muzzle = (curArm.CFrame * CFrame.new(0, -2.05, -0.06)).Position
+				HudController.TriggerCrosshairBloom(7)
+				combatActionRemote:FireServer({ Action = "M1", AimDir = liveAim, GunDir = gunDir, Muzzle = muzzle })
+			end)
+			return
 		end
-		combatActionRemote:FireServer(m1Payload)
+		HudController.TriggerCrosshairBloom(7)
+		combatActionRemote:FireServer({ Action = "M1", AimDir = aimDir })
 	elseif actionKey == "Dash" or actionKey == "Shift" then
 		local moveDir = Vector3.zero
 		local character = localPlayer.Character
@@ -56,15 +78,6 @@ local function triggerAction(actionKey: string): ()
 		end
 		HudController.TriggerCrosshairBloom(10)
 		combatActionRemote:FireServer({ Action = "Dash", MoveDir = moveDir })
-	elseif actionKey == "Guard" then
-		local moveDir = Vector3.zero
-		local character = localPlayer.Character
-		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-		if humanoid and humanoid.MoveDirection.Magnitude > 0.05 then
-			moveDir = humanoid.MoveDirection
-		end
-		HudController.TriggerCrosshairBloom(8)
-		combatActionRemote:FireServer({ Action = "Guard", MoveDir = moveDir })
 	elseif actionKey == "Q" or actionKey == "E" or actionKey == "R" or actionKey == "F" then
 		faceAimLocally(aimDir)
 		HudController.TriggerCrosshairBloom(9)
@@ -85,10 +98,6 @@ local function onInputBegan(input: InputObject, gameProcessed: boolean): ()
 		if CameraController.IsCursorLocked() and not ShopController.IsOpen() then
 			triggerAction("M1")
 		end
-	elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-		if CameraController.IsCursorLocked() and not ShopController.IsOpen() then
-			triggerAction("Guard")
-		end
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
 		triggerAction("Dash")
 	elseif input.KeyCode == Enum.KeyCode.Q then
@@ -102,56 +111,6 @@ local function onInputBegan(input: InputObject, gameProcessed: boolean): ()
 	end
 end
 
--- Hiệu ứng chuột phải: Parry = quả cầu khiên nở ra quanh người, Evade = vòng sóng + vệt ở chỗ cũ
-local function playGuardVfx(data: any): ()
-	local character = data.Character
-	if typeof(character) ~= "Instance" or not character:IsA("Model") then
-		return
-	end
-	local root = character:FindFirstChild("HumanoidRootPart")
-	if not root or not root:IsA("BasePart") then
-		return
-	end
-	local color: Color3 = if typeof(data.Color) == "Color3" then data.Color else Color3.new(1, 1, 1)
-	local isParry = data.Kind == "Parry"
-	local life = math.clamp(tonumber(data.Duration) or 0.4, 0.2, 1.0)
-
-	local part = Instance.new("Part")
-	part.Name = "GuardVfx"
-	part.Shape = Enum.PartType.Ball
-	part.Anchored = true
-	part.CanCollide = false
-	part.CanQuery = false
-	part.CanTouch = false
-	part.CastShadow = false
-	part.Material = Enum.Material.Neon
-	part.Color = color
-	part.Transparency = 0.55
-	part.Size = if isParry then Vector3.new(4, 4, 4) else Vector3.new(2, 2, 2)
-	part.CFrame = if isParry then root.CFrame else CFrame.new(data.Origin or root.Position)
-	part.Parent = workspace
-
-	local goal = if isParry then Vector3.new(7.5, 7.5, 7.5) else Vector3.new(6, 0.4, 6)
-	local tween = TweenService:Create(part, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = goal,
-		Transparency = 1,
-	})
-	tween:Play()
-	if isParry then
-		local conn
-		conn = game:GetService("RunService").RenderStepped:Connect(function()
-			if not part.Parent or not root.Parent then
-				conn:Disconnect()
-				return
-			end
-			part.CFrame = root.CFrame
-		end)
-	end
-	task.delay(life + 0.1, function()
-		part:Destroy()
-	end)
-end
-
 local function onCombatEffect(data: any): ()
 	if type(data) ~= "table" then
 		return
@@ -161,8 +120,6 @@ local function onCombatEffect(data: any): ()
 		HudController.SetCooldown(data.Key, data.Duration or 0)
 	elseif data.Type == "OverdriveState" then
 		HudController.SetOverdrive(data.Active == true, data.Duration or 0)
-	elseif data.Type == "GuardVfx" then
-		playGuardVfx(data)
 	elseif data.Type == "OmniToast" then
 		OmniController.OnToast(data)
 	elseif data.Type == "OmniState" then
