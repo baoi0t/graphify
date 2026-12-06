@@ -41,7 +41,8 @@ local ChronoConfig = {
 	ComboResetTime = 1.4,
 
 	-- Thực thể Hộ Thể: hiện sau lưng khi chiến đấu, đấm theo đòn của chủ
-	Stand = { Offset = V(2.2, 0.8, 2.6), IdleFade = 3.0, Color = C(120, 190, 255) },
+	-- Scale = cỡ người của stand; TargetRange = tầm chọn mục tiêu quanh chủ (studs, ~2.5m); Ghosts = số tay ma khi ORA ORA
+	Stand = { Offset = V(2.2, 0.8, 2.6), IdleFade = 3.0, Color = C(120, 190, 255), Scale = 1.25, TargetRange = 9, Ghosts = 28 },
 
 	Combo = {
 		{ Name = "Đấm Thẳng", Damage = 12, AdRatio = 0.7, Cooldown = 0.26, Forward = 3.4, Box = V(5.5, 6, 6.5), Knock = 5, KnockUp = 0, Hitstun = 0.12 },

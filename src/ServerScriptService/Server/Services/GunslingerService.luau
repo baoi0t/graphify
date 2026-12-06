@@ -49,8 +49,14 @@ local function rotateY(v, angle)
 	return Vector3.new(v.X * c + v.Z * s, 0, -v.X * s + v.Z * c)
 end
 
-local function shotOrigin(root)
-	return root.Position + Vector3.new(0, 0.7, 0)
+local function shotOrigin(root, hand)
+	local base = root.Position + Vector3.new(0, 0.7, 0)
+	if hand == "R" then
+		return base + root.CFrame.RightVector * 1.0
+	elseif hand == "L" then
+		return base - root.CFrame.RightVector * 1.0
+	end
+	return base
 end
 
 -- Bắn một tia: trả về (mục tiêu trúng nếu có, điểm chạm)
@@ -250,12 +256,13 @@ local function handleQ(player, character, aimDir)
 			end
 			local frac = if cfg.Shots > 1 then (i - 1) / (cfg.Shots - 1) else 0.5
 			local dir = rotateY(aim, math.rad(-cfg.Spread + frac * 2 * cfg.Spread))
-			local origin = shotOrigin(r)
+			local hand = if i % 2 == 1 then "R" else "L" -- Q: luân phiên 2 súng
+			local origin = shotOrigin(r, hand)
 			local target, hitPos = castShot(character, origin + dir * 1.5, dir, cfg.Range, cfg.Radius)
 			local isLast = i == cfg.Shots
 			ctx.FireAll({
 				Type = "GsShot", Character = character, Origin = origin, Dir = dir, HitPos = hitPos,
-				Hit = target ~= nil, Step = i, NoAnim = true, Heavy = isLast, Color = cfg.Color,
+				Hit = target ~= nil, Step = i, NoAnim = true, Heavy = isLast, Color = cfg.Color, Hand = hand,
 			})
 			if target then
 				local stats = ctx.GetStats(player)
@@ -303,19 +310,22 @@ local function handleE(player, character, aimDir)
 		if not r then
 			return
 		end
-		local origin = shotOrigin(r)
-		local target, hitPos = castShot(character, origin + aim * 1.5, aim, cfg.Range, cfg.Radius)
-		ctx.FireAll({
-			Type = "GsShot", Character = character, Origin = origin, Dir = aim, HitPos = hitPos,
-			Hit = target ~= nil, Step = 0, NoAnim = true, Heavy = true, Color = cfg.Color,
-		})
-		if target then
-			local stats = ctx.GetStats(player)
-			ctx.Deal(
-				player, character, target, cfg.Damage + stats.AD * cfg.AdRatio, aim,
-				cfg.Knock, cfg.KnockUp, cfg.Stun, true, nil, false, { Color = cfg.Color }
-			)
-			addMark(target)
+		-- E: bắn CẢ 2 súng cùng lúc (2 viên, mỗi viên 0.6 sát thương)
+		local stats = ctx.GetStats(player)
+		for _, hand in { "R", "L" } do
+			local origin = shotOrigin(r, hand)
+			local target, hitPos = castShot(character, origin + aim * 1.5, aim, cfg.Range, cfg.Radius)
+			ctx.FireAll({
+				Type = "GsShot", Character = character, Origin = origin, Dir = aim, HitPos = hitPos,
+				Hit = target ~= nil, Step = 0, NoAnim = true, Heavy = true, Color = cfg.Color, Hand = hand,
+			})
+			if target then
+				ctx.Deal(
+					player, character, target, (cfg.Damage + stats.AD * cfg.AdRatio) * 0.6, aim,
+					cfg.Knock, cfg.KnockUp, cfg.Stun, true, nil, false, { Color = cfg.Color }
+				)
+				addMark(target)
+			end
 		end
 	end)
 end
@@ -490,11 +500,12 @@ function fireJudge(st)
 					break
 				end
 				local sr, tr = getRoot(character), getRoot(t)
-				local from = shotOrigin(sr)
+				local hand = if (k + idx) % 2 == 1 then "R" else "L" -- F: luân phiên 2 súng
+				local from = shotOrigin(sr, hand)
 				local dir = (tr.Position - from).Unit
 				ctx.FireAll({
 					Type = "GsShot", Character = character, Origin = from, Dir = dir, HitPos = tr.Position + Vector3.new(0, 0.5, 0),
-					Hit = true, Step = k, NoAnim = true, Color = cfg.Color,
+					Hit = true, Step = k, NoAnim = true, Color = cfg.Color, Hand = hand,
 				})
 				ctx.Deal(
 					player, character, t, cfg.Rapid.Damage + stats.AD * cfg.Rapid.AdRatio, dir, 3, 0, 0.3, false, nil, false,

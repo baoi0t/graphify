@@ -40,8 +40,8 @@ local function build(v)
 	)
 end
 
--- Dáng chuẩn: hai tay buông nhẹ, chân mở rộng, ngực ưỡn
-local BASE = { ry = 0, rp = 0, rw = 8, np = 0, nw = -6, lsx = 6, lsy = 0, lsz = -10, rsx = 6, rsy = 0, rsz = 10, lhx = -6, lhz = -6, rhx = 6, rhz = 6 }
+-- Dáng chuẩn kiểu The Strongest Battlegrounds: thế đấm bốc, người xoay chéo, hai nắm đấm giơ cao trước mặt, gối khuỵu, chân so le
+local BASE = { ry = 0, rz = -0.12, rp = 8, rw = 22, rr = 0, np = -4, nw = -20, lsx = 74, lsy = 0, lsz = -12, rsx = 60, rsy = 0, rsz = 16, lhx = -16, lhz = -10, rhx = 18, rhz = 10 }
 
 local function F(t, over)
 	local v = { t = t }
@@ -115,77 +115,96 @@ function ChronoAnimations.ComputeLocomotion(character, t)
 	local vel = root.AssemblyLinearVelocity
 	local speed = Vector3.new(vel.X, 0, vel.Z).Magnitude
 
+	-- Chạy kiểu TSB: người chúi mạnh về trước, thân xoắn ngược chiều tay, tay vung rộng, nảy mạnh mỗi bước
 	if speed > 1.5 then
-		local freq = clamp(speed * 0.55, 8, 14)
+		local freq = clamp(speed * 0.6, 9, 15)
 		local swing = sin(t * freq)
-		local stride = clamp(speed / 18, 0.4, 1.2)
+		local stride = clamp(speed / 18, 0.5, 1.25)
 		return pose(
-			CF(0, abs(cos(t * freq)) * 0.12 * stride - 0.06, 0) * A(rad(12 * stride), rad(swing * 4), 0),
-			A(rad(-8 * stride), 0, 0),
-			A(rad(-swing * 40 * stride), 0, rad(-8)),
-			A(rad(swing * 40 * stride), 0, rad(8)),
-			A(rad(swing * 50 * stride), 0, 0),
-			A(rad(-swing * 50 * stride), 0, 0)
+			CF(0, -0.05 * stride, abs(cos(t * freq)) * 0.16 * stride - 0.1) * A(rad(22 * stride), rad(-swing * 9), rad(swing * 2.5)),
+			A(rad(-14 * stride), rad(swing * 5), 0),
+			A(rad(-swing * 62 * stride + 8), 0, rad(-6)),
+			A(rad(swing * 62 * stride + 8), 0, rad(6)),
+			A(rad(swing * 62 * stride), 0, 0),
+			A(rad(-swing * 62 * stride), 0, 0)
 		)
 	end
 
-	-- Đứng yên: ngực ưỡn, thở chậm, một tay đặt hờ như đang lắng nghe đồng hồ
-	local breath = sin(t * 1.8)
+	-- Đứng yên: thế đấm bốc, nảy nhịp nhanh trên mũi chân, nắm đấm lắc nhẹ theo nhịp
+	local bob = sin(t * 5.2)
+	local sway = sin(t * 2.6)
 	return pose(
-		CF(0, breath * 0.03, 0) * A(rad(-2), rad(8), 0),
-		A(rad(2 + breath), rad(-6), 0),
-		A(rad(8 + breath * 2), 0, rad(-10)),
-		A(rad(8 - breath * 2), 0, rad(10)),
-		A(rad(-6), 0, rad(-6)),
-		A(rad(6), 0, rad(6))
+		CF(0, 0, -0.12 + bob * 0.045) * A(rad(8 + bob * 1.2), rad(22 + sway * 2.5), rad(sway * 1.5)),
+		A(rad(-4), rad(-20 - sway * 2), 0),
+		A(rad(74 + bob * 2.5), 0, rad(-12)),
+		A(rad(60 - bob * 2.5), 0, rad(16)),
+		A(rad(-16 + bob * 2), 0, rad(-10)),
+		A(rad(18 - bob * 2), 0, rad(10))
 	)
 end
 
 ----------------------------------------------------------------
 -- Chiêu thức
 ----------------------------------------------------------------
+-- M1 kiểu TSB: gồng cực ngắn rồi bật đấm giật (out = tới nhanh, giảm tốc cuối), giữ nắm đấm một nhịp rồi thu về thế đấm bốc
 local PUNCH_R = {
 	F(0, {}),
-	F(0.25, { rw = 24, rr = 4, rsx = 40, rsy = 30, rsz = 40 }),
-	F(0.5, { out = true, rw = -26, rp = 8, rsx = 92, rsy = -12, rsz = 4 }),
-	F(0.8, { rw = -12, rsx = 60 }),
+	F(0.12, { rw = 36, rp = 10, rsx = 38, rsy = 18, rsz = 26, lsx = 82, lhx = -20 }),
+	F(0.3, { out = true, rw = -24, rp = 15, ry = -0.35, rz = -0.18, np = -8, nw = 8, rsx = 94, rsy = 0, rsz = 2, lsx = 46, lsz = -26, lhx = -32, rhx = 22 }),
+	F(0.55, { rw = -16, rp = 12, ry = -0.3, rsx = 88, rsz = 4, lsx = 52, lsz = -24 }),
 	F(1, {}),
 }
 
+-- Móc trái: văng cung ngang, thân quật mạnh sang trái
 local PUNCH_L = {
 	F(0, {}),
-	F(0.25, { rw = -24, rr = -4, lsx = 40, lsy = -30, lsz = -40 }),
-	F(0.5, { out = true, rw = 26, rp = 8, lsx = 92, lsy = 12, lsz = -4 }),
-	F(0.8, { rw = 12, lsx = 60 }),
+	F(0.12, { rw = -6, rp = 12, rr = -3, lsx = 40, lsy = -28, lsz = -46, rsx = 72 }),
+	F(0.3, { out = true, rw = 48, rp = 11, rr = 3, ry = -0.25, rz = -0.15, np = -6, nw = -36, lsx = 90, lsy = 14, lsz = -12, rsx = 40, rsz = 24 }),
+	F(0.55, { rw = 40, lsx = 84, lsz = -14, rsx = 46 }),
 	F(1, {}),
 }
 
+-- Đấm thẳng phải hạ trọng tâm: gối sụp rồi dồn cả người vào nắm đấm
+local PUNCH_R2 = {
+	F(0, {}),
+	F(0.14, { rw = 42, rp = 20, rz = -0.36, rsx = 22, rsy = 24, rsz = 30, lsx = 84, lhx = -24, rhx = 24 }),
+	F(0.32, { out = true, rw = -42, rp = 18, ry = -0.42, rz = -0.28, np = -10, nw = 14, rsx = 100, rsy = -6, rsz = 0, lsx = 36, lsz = -30, lhx = -36, rhx = 26 }),
+	F(0.58, { rw = -30, rp = 14, ry = -0.36, rsx = 94, lsx = 44 }),
+	F(1, {}),
+}
+
+-- Cú hất tung: ngồi sụp thật thấp, bật lên quét nắm đấm từ dưới lên
 local PUNCH_HEAVY = {
 	F(0, {}),
-	F(0.35, { rp = -8, rw = 30, rsx = -30, rsz = 40, lsx = 40, lsz = -30, ry = -0.1 }),
-	F(0.55, { out = true, rp = 20, rw = -34, rsx = 100, rsz = 2, lsx = 30, ry = -0.2, rz = -0.5 }),
-	F(0.85, { rp = 10, rsx = 70, rz = -0.2 }),
+	F(0.28, { rz = -0.88, rp = 28, rw = 32, np = -14, rsx = -26, rsz = 22, lsx = 44, lsz = -22, lhx = -36, rhx = 32 }),
+	F(0.46, { out = true, rz = 0.38, rp = -14, rw = -32, ry = -0.38, np = 10, nw = 6, rsx = 165, rsz = 6, lsx = 24, lsz = -30, lhx = -20, rhx = 14 }),
+	F(0.72, { rz = 0.28, rp = -10, rw = -22, rsx = 150, rsz = 8, lsx = 30 }),
+	F(0.9, { rz = 0, rp = 4, rsx = 96 }),
 	F(1, {}),
 }
 
+-- Bước nhảy: chúi cả người về trước như vừa búng ra khỏi chỗ, hai tay kéo ra sau
 local STEP = {
 	F(0, {}),
-	F(0.3, { out = true, rp = 26, np = -14, ry = -0.2, lsx = -30, lsz = -30, rsx = -30, rsz = 30, lhx = -30, rhx = 34 }),
-	F(0.7, { rp = 10, lsx = 20, rsx = 20 }),
+	F(0.28, { out = true, rp = 40, np = -28, rw = 0, ry = -0.5, rz = -0.2, lsx = -38, lsz = -22, rsx = -38, rsz = 22, lhx = -42, rhx = 42 }),
+	F(0.65, { rp = 18, np = -12, rw = 12, ry = -0.2, lsx = 30, rsx = 36 }),
 	F(1, {}),
 }
 
+-- Xuyên thấu: lùi người gồng dồn lực, rồi lao thẳng một cú đấm duy nhất
 local PIERCE = {
 	F(0, {}),
-	F(0.45, { rp = -6, rw = 40, rsx = -70, rsz = 30, lsx = 30, lsz = -40, ry = 0.05 }),
-	F(0.62, { out = true, rp = 24, rw = -40, rsx = 105, rsz = 0, lsx = 40, lsz = -30, ry = -0.35, rz = -0.7, lhx = -30, rhx = 36 }),
-	F(0.88, { rp = 14, rsx = 80, rz = -0.3 }),
+	F(0.48, { rp = -6, rw = 52, rz = -0.34, ry = 0.1, np = 2, nw = -34, rsx = -82, rsy = 14, rsz = 26, lsx = 64, lsz = -32, lhx = -32, rhx = 32 }),
+	F(0.54, { out = true, rp = 32, rw = -54, ry = -0.75, rz = -0.5, np = -14, nw = 12, rsx = 102, rsy = -4, rsz = 0, lsx = 18, lsz = -42, lhx = -36, rhx = 42 }),
+	F(0.88, { rp = 26, rw = -44, ry = -0.58, rsx = 98, lsx = 24 }),
 	F(1, {}),
 }
 
 function ChronoAnimations.ComputeAction(name, p, t, _side, _intensity)
-	if name == "C_Punch1" or name == "C_Punch3" then
+	if name == "C_Punch1" then
 		return sample(PUNCH_R, p)
+	elseif name == "C_Punch3" then
+		return sample(PUNCH_R2, p)
 	elseif name == "C_Punch2" then
 		return sample(PUNCH_L, p)
 	elseif name == "C_Punch4" then
@@ -198,13 +217,13 @@ function ChronoAnimations.ComputeAction(name, p, t, _side, _intensity)
 
 	local m = ease(seg(p, 0, 0.1)) * ease(1 - seg(p, 0.9, 1))
 	if name == "C_Barrage" then
-		-- Hai tay vung luân phiêu phía trước, thân rạp nhẹ
-		local s = sin(t * 44)
-		return hold({ rp = 12, rw = 0, lsx = 80, lsz = -8, rsx = 80, rsz = 8 }, m, { lsx = s * 34, rsx = -s * 34, rw = s * 10, rr = s * 1.5 })
+		-- Loạt đấm TSB: hai nắm đấm thay nhau bật tới, thân xoắn theo từng nhát, người chúi và nảy theo nhịp
+		local s = sin(t * 52)
+		return hold({ rp = 18, rw = 0, ry = -0.28, rz = -0.2, np = -10, nw = 0, lsx = 84, lsz = -8, rsx = 84, rsz = 8, lhx = -26, rhx = 26 }, m, { lsx = s * 38, rsx = -s * 38, rw = -s * 24, rr = s * 2, rz = abs(s) * 0.07 })
 	end
 	if name == "C_Freeze" then
-		-- Tay phải giơ cao chỉ lên trời, tay trái áp ngực: "thời gian, dừng lại"
-		return hold({ rp = -6, np = -14, rsx = 170, rsz = 14, lsx = 30, lsz = -30 }, m, { rsz = sin(t * 8) * 2 })
+		-- Tay phải chỉ thẳng lên trời, tay trái hạ thủ ấn, hai chân mở vững, run nhẹ vì dồn lực
+		return hold({ rp = -8, rw = 0, rz = -0.22, np = -16, nw = 0, rsx = 172, rsz = 14, lsx = 40, lsz = -34, lhx = -22, lhz = -16, rhx = 22, rhz = 16 }, m, { rsz = sin(t * 9) * 2.5, rr = sin(t * 13) * 0.8 })
 	end
 	return nil
 end

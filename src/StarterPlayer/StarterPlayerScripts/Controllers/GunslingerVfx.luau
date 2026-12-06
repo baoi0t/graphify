@@ -189,8 +189,9 @@ local function charRoot(char)
 end
 
 -- Vị trí nòng súng (theo cánh tay phải khi giơ lên)
-local function muzzlePos(char, fallbackOrigin, dir)
-	local arm = if typeof(char) == "Instance" then char:FindFirstChild("Right Arm") else nil
+local function muzzlePos(char, fallbackOrigin, dir, hand)
+	local armName = if hand == "L" then "Left Arm" else "Right Arm"
+	local arm = if typeof(char) == "Instance" then char:FindFirstChild(armName) else nil
 	if arm and arm:IsA("BasePart") then
 		return (arm.CFrame * CF(0, -2.05, -0.06)).Position
 	end
@@ -228,7 +229,7 @@ function GunslingerVfx.Shot(data)
 		return
 	end
 	local origin = if typeof(data.Origin) == "Vector3" then data.Origin else V3(0, 0, 0)
-	local from = if data.FromMuzzle == true then origin else muzzlePos(char, origin, dir)
+	local from = if data.FromMuzzle == true then origin else muzzlePos(char, origin, dir, data.Hand)
 	local to = if typeof(data.HitPos) == "Vector3" then data.HitPos else (from + dir * 60)
 	local color = data.Color or GOLD
 	local big = data.Sixth == true or data.Heavy == true
@@ -278,12 +279,10 @@ end
 -- Nạp đạn: server gửi Delay (chờ khẩu cuối bắn xong) + Duration
 function GunslingerVfx.Reload(data)
 	local char = data.Character
-	print("[GsReloadDbg] recv", typeof(char), char and char.Name, data.Delay, data.Duration)
 	if typeof(char) ~= "Instance" then
 		return
 	end
 	task.delay(data.Delay or 0, function()
-		print("[GsReloadDbg] fire", char.Parent ~= nil)
 		if char.Parent then
 			AnimationController.PlayAction(char, "G_Reload", math.max(data.Duration or 1.6, 0.6), 0.1)
 		end
