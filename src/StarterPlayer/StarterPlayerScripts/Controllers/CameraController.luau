@@ -5,6 +5,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
+local LockOnController = require(script.Parent:WaitForChild("LockOnController"))
+
 local CameraController = {}
 
 local localPlayer = Players.LocalPlayer
@@ -33,6 +35,7 @@ local rotSpringOffset = Vector3.zero -- (pitch, yaw, roll) in radians
 local rotSpringTarget = Vector3.zero
 local motionResetAt = 0
 
+local lockWantDist: number? = nil -- khoảng cách camera mong muốn khi đang khóa mục tiêu
 local isCursorLocked = true
 local isRightMouseDown = false
 local smoothedPivotPos: Vector3? = nil
@@ -236,6 +239,16 @@ function CameraController.TriggerSkillCamera(skillEvent: string): ()
 end
 
 function CameraController.GetAimDirection(): Vector3
+	-- Đang khóa mục tiêu: hướng ngắm = hướng phẳng từ nhân vật tới mục tiêu
+	local lockPos = LockOnController.GetTargetPos()
+	local lockChar = localPlayer.Character
+	local lockRoot = if lockChar then lockChar:FindFirstChild("HumanoidRootPart") else nil
+	if lockPos and lockRoot and lockRoot:IsA("BasePart") then
+		local d = Vector3.new(lockPos.X - lockRoot.Position.X, 0, lockPos.Z - lockRoot.Position.Z)
+		if d.Magnitude > 0.5 then
+			return d.Unit
+		end
+	end
 	local camera = Workspace.CurrentCamera
 	if not camera then
 		return Vector3.new(0, 0, -1)
@@ -296,11 +309,11 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 
 	UserInputService.InputChanged:Connect(function(input: InputObject, gameProcessed: boolean)
 		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			if isCursorLocked or isRightMouseDown then
+			if (isCursorLocked or isRightMouseDown) and not LockOnController.GetTarget() then
 				yaw -= input.Delta.X * SENSITIVITY
 				pitch = math.clamp(pitch - input.Delta.Y * SENSITIVITY, MIN_PITCH, MAX_PITCH)
 			end
-		elseif input.UserInputType == Enum.UserInputType.MouseWheel and not gameProcessed then
+		elseif input.UserInputType == Enum.UserInputType.MouseWheel and not gameProcessed and not LockOnController.GetTarget() then
 			targetDistance = math.clamp(targetDistance - input.Position.Z * 1.1, MIN_DIST, MAX_DIST)
 		end
 	end)
@@ -357,6 +370,36 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 			)
 		end
 
+		-- KHÓA MỤC TIÊU: ép yaw/pitch/khoảng cách để người + mục tiêu luôn trong khung
+		local lockTarget = LockOnController.GetTarget()
+		local lockPos = LockOnController.GetTargetPos()
+		local lockedNow = lockTarget ~= nil and lockPos ~= nil
+		lockWantDist = nil
+		if lockedNow and lockPos then
+			local pivot = smoothedPivotPos :: Vector3
+			local toTarget = lockPos - pivot
+			local flat = Vector3.new(toTarget.X, 0, toTarget.Z)
+			local horiz = flat.Magnitude
+			if horiz > 1.5 then
+				local wantYaw = math.atan2(-flat.X / horiz, -flat.Z / horiz)
+				local diff = (wantYaw - yaw + math.pi) % (2 * math.pi) - math.pi
+				yaw += diff * (1 - math.exp(-14 * dt))
+			end
+			local elevation = math.atan2(toTarget.Y, math.max(horiz, 0.1))
+			local wantPitch = math.clamp(elevation * 0.5 - math.rad(10), MIN_PITCH, MAX_PITCH)
+			pitch += (wantPitch - pitch) * (1 - math.exp(-10 * dt))
+			lockWantDist = math.clamp(9 + horiz * 0.22, MIN_DIST, MAX_DIST)
+
+			-- Nhân vật luôn quay mặt về mục tiêu
+			if humanoid.Health > 0 and not humanoid.Sit then
+				local d = Vector3.new(lockPos.X - root.Position.X, 0, lockPos.Z - root.Position.Z)
+				if d.Magnitude > 0.5 then
+					local faceCF = CFrame.lookAt(root.Position, root.Position + d)
+					root.CFrame = root.CFrame:Lerp(faceCF, 1 - math.exp(-18 * dt))
+				end
+			end
+		end
+
 		-- Phát hiện tiếp đất sau khi nhảy/rơi để nhún camera chân thật
 		local humState = humanoid:GetState()
 		local isAirborne = (humState == Enum.HumanoidStateType.Freefall or humState == Enum.HumanoidStateType.Jumping)
@@ -395,7 +438,7 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 		local targetStrafeRoll = math.clamp(-strafeSpeed / 22, -1, 1) * math.rad(2.1)
 		currentStrafeRoll += (targetStrafeRoll - currentStrafeRoll) * (1 - math.exp(-10 * dt))
 
-		distance += (targetDistance - distance) * (1 - math.exp(-12 * dt))
+		distance += ((lockWantDist or targetDistance) - distance) * (1 - math.exp(-12 * dt))
 		local effectiveDist = math.clamp(distance + distSpringOffset, 4.5, 19.0)
 
 		local worldShoulder = (smoothedPivotPos :: Vector3)
@@ -448,7 +491,7 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 
 		-- Luôn bật AutoRotate để nhân vật xoay theo hướng di chuyển kể cả khi lock con trỏ;
 		-- chỉ xoay theo hướng ngắm khi nhấn M1 hoặc tung chiêu
-		humanoid.AutoRotate = true
+		humanoid.AutoRotate = not lockedNow
 
 		-- Phát hiện mục tiêu dưới tâm ngắm Crosshair
 		if targetHoverCallback then

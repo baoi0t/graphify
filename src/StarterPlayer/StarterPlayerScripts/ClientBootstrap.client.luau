@@ -9,6 +9,7 @@ assert(localPlayer, "[CLIENT] [ERROR] Không tìm thấy LocalPlayer")
 local controllersFolder = script.Parent:WaitForChild("Controllers")
 local CombatController = require(controllersFolder:WaitForChild("CombatController") :: ModuleScript)
 local InventoryController = require(controllersFolder:WaitForChild("InventoryController") :: ModuleScript)
+local LockOnController = require(controllersFolder:WaitForChild("LockOnController") :: ModuleScript)
 
 local sharedFolder = ReplicatedStorage:WaitForChild("Shared", 10)
 assert(sharedFolder, "[CLIENT] [ERROR] Không tìm thấy thư mục ReplicatedStorage.Shared")
@@ -31,6 +32,7 @@ end
 local function init(): ()
 	CombatController.Init()
 	InventoryController.Init()
+	LockOnController.Init()
 	debugLog(string.format("Khởi tạo %s v%s thành công.", GameConfig.GameName, GameConfig.Version))
 	debugLog(string.format("Người chơi hiện tại: %s (UserId: %d)", localPlayer.Name, localPlayer.UserId))
 end
