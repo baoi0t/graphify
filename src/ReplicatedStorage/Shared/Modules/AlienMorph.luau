@@ -208,10 +208,12 @@ function AlienMorph.Apply(model, def, preview)
 
 	local folder = Instance.new("Folder")
 	folder.Name = "AlienDecor"
+	local lastDecor = nil
 	for _, d in def.Decor or {} do
-		local parent = model:FindFirstChild(d.P)
+		local parent = if d.Link and lastDecor then lastDecor else model:FindFirstChild(d.P)
 		if parent then
 			local part = Instance.new("Part")
+			lastDecor = part
 			part.Name = "Decor"
 			if d.Sh == "Ball" then
 				part.Shape = Enum.PartType.Ball
@@ -242,7 +244,13 @@ function AlienMorph.Apply(model, def, preview)
 					w.Name = "DynamicDecorWeld"
 					w:SetAttribute("SwayAmp", d.SwayAmp or (if d.N then 0.08 else 0.05))
 					w:SetAttribute("SwaySpeed", d.SwaySpeed or (if d.N then 3.2 else 2.4))
-					w:SetAttribute("Phase", (d.O and (d.O.X + d.O.Y) or 0) * 1.3)
+					w:SetAttribute("Phase", d.Phase or ((d.O and (d.O.X + d.O.Y) or 0) * 1.3))
+					if d.Hinge then
+						w:SetAttribute("Hinge", d.Hinge)
+					end
+					if d.Follow then
+						w:SetAttribute("Follow", d.Follow)
+					end
 				end
 				w.Part0 = parent
 				w.Part1 = part
@@ -292,10 +300,12 @@ function AlienMorph.ApplyOverlay(model, def, assemble)
 	local index = 0
 	local finishAt = 0
 	local rng = Random.new()
+	local lastDecor = nil
 	for _, d in def.Decor or {} do
-		local parent = model:FindFirstChild(d.P)
+		local parent = if d.Link and lastDecor then lastDecor else model:FindFirstChild(d.P)
 		if parent and parent:IsA("BasePart") then
 			local part = Instance.new("Part")
+			lastDecor = part
 			part.Name = "Decor"
 			if d.Sh == "Ball" then
 				part.Shape = Enum.PartType.Ball
@@ -326,7 +336,13 @@ function AlienMorph.ApplyOverlay(model, def, assemble)
 			if dynamic then
 				w:SetAttribute("SwayAmp", d.SwayAmp or (if d.N then 0.08 else 0.05))
 				w:SetAttribute("SwaySpeed", d.SwaySpeed or (if d.N then 3.2 else 2.4))
-				w:SetAttribute("Phase", (d.O and (d.O.X + d.O.Y) or 0) * 1.3)
+				w:SetAttribute("Phase", d.Phase or ((d.O and (d.O.X + d.O.Y) or 0) * 1.3))
+				if d.Hinge then
+					w:SetAttribute("Hinge", d.Hinge)
+				end
+				if d.Follow then
+					w:SetAttribute("Follow", d.Follow)
+				end
 			end
 
 			if assemble then

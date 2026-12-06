@@ -7,8 +7,8 @@ local function C(r, g, b)
 end
 
 -- Decor: P=bộ phận, Sh=hình dạng, S=kích thước, O=độ lệch, R=xoay (độ), C=màu ("B"/"D"/"A"/"G" hoặc Color3), M=vật liệu, N=neon
-local function D(part, shape, sx, sy, sz, ox, oy, oz, color, material, neon, rx, ry, rz)
-	return {
+local function D(part, shape, sx, sy, sz, ox, oy, oz, color, material, neon, rx, ry, rz, extra)
+	local def = {
 		P = part,
 		Sh = shape,
 		S = V(sx, sy, sz),
@@ -18,6 +18,13 @@ local function D(part, shape, sx, sy, sz, ox, oy, oz, color, material, neon, rx,
 		M = material,
 		N = neon == true,
 	}
+	-- extra: Sway/SwayAmp/SwaySpeed/Phase/Hinge (Hinge = điểm treo trong tọa độ cục bộ của mảnh, mảnh đung đưa quanh điểm này)
+	if extra then
+		for k, v in extra do
+			def[k] = v
+		end
+	end
+	return def
 end
 
 local HAT = C(96, 62, 38)
@@ -107,50 +114,38 @@ GunslingerConfig.Look = {
 	Accent = C(255, 190, 70),
 	Glow = C(255, 236, 160),
 	Decor = {
-		-- Nón cao bồi
-		D("Head", "Cyl", 0.16, 2.5, 2.5, 0, 0.68, 0, HAT, "Leather", false, 0, 0, 90),
-		D("Head", "Cyl", 0.95, 1.45, 1.45, 0, 1.12, 0, HAT, "Leather", false, 0, 0, 90),
-		D("Head", "Cyl", 0.22, 1.5, 1.5, 0, 0.86, 0, "A", "Metal", false, 0, 0, 90),
 		-- Khăn bịt mặt + 2 dải đuôi khăn bay phía sau đầu
 		D("Head", "Block", 1.15, 0.42, 1.15, 0, -0.26, -0.05, BANDANA, "Fabric"),
-		D("Head", "Block", 0.18, 0.75, 0.08, -0.18, -0.35, 0.65, BANDANA, "Fabric", false, 18, 0, -12),
-		D("Head", "Block", 0.18, 0.85, 0.08, 0.18, -0.4, 0.68, BANDANA, "Fabric", false, 22, 0, 12),
 		-- Khan quang co
 		D("Torso", "Block", 1.5, 0.32, 1.25, 0, 0.98, 0, BANDANA, "Fabric"),
-		-- Áo giốc da, sơ mi đỏ lộ ở giữa
-		D("Torso", "Block", 2.06, 1.6, 1.06, 0, -0.1, 0, VEST, "Leather"),
-		D("Torso", "Block", 0.5, 1.6, 0.1, 0, -0.1, -0.54, SHIRT, "Fabric"),
-		-- Poncho vai và tấm che sau lưng
-		D("Torso", "Block", 2.4, 0.45, 1.5, 0, 0.85, 0, PONCHO, "Fabric"),
-		D("Torso", "Block", 2.0, 1.6, 0.12, 0, 0.1, 0.58, PONCHO, "Fabric", false, 8, 0, 0),
-		-- Thắt lưng, khóa, bao đạn chéo, huy hiệu cảnh sát
-		D("Torso", "Block", 2.1, 0.3, 1.1, 0, -0.82, 0, LEATHER, "Leather"),
-		D("Torso", "Block", 0.42, 0.32, 0.1, 0, -0.82, -0.56, "G", "Metal"),
-		D("Torso", "Block", 0.24, 2.2, 1.08, 0, 0, 0, LEATHER, "Leather", false, 0, 0, -35),
-		D("Torso", "Block", 0.14, 0.3, 0.12, -0.22, 0.28, -0.56, BRASS, "Metal", false, 0, 0, -35),
-		D("Torso", "Block", 0.14, 0.3, 0.12, 0.05, -0.02, -0.56, BRASS, "Metal", false, 0, 0, -35),
-		-- Huy hiệu cảnh sát phát sáng & tua poncho
-		D("Torso", "Block", 0.36, 0.36, 0.1, 0.55, 0.55, -0.6, "G", "Metal", true, 0, 0, 45),
-		D("Torso", "Block", 2.1, 0.14, 0.14, 0, -0.7, 0.62, "A", "Fabric", true, 8, 0, 0),
-		-- Gang tay da
-		D("Left Arm", "Block", 1.08, 0.5, 1.08, 0, -0.78, 0, LEATHER, "Leather"),
-		D("Right Arm", "Block", 1.08, 0.5, 1.08, 0, -0.78, 0, LEATHER, "Leather"),
-		-- Giày bốt + cựa (bánh xe)
-		D("Left Leg", "Block", 1.1, 0.75, 1.2, 0, -0.62, -0.04, BOOT, "Leather"),
-		D("Right Leg", "Block", 1.1, 0.75, 1.2, 0, -0.62, -0.04, BOOT, "Leather"),
-		D("Left Leg", "Ball", 0.24, 0.24, 0.24, 0, -0.8, 0.62, "G", "Metal"),
-		D("Right Leg", "Ball", 0.24, 0.24, 0.24, 0, -0.8, 0.62, "G", "Metal"),
-		-- Bao súng bên hông trái (khẩu thứ hai)
-		D("Left Leg", "Block", 0.3, 0.9, 0.55, -0.5, 0.4, 0, LEATHER, "Leather"),
-		D("Left Leg", "Block", 0.22, 0.32, 0.3, -0.5, 0.95, 0.04, WOOD, "Wood"),
 		-- Khẩu revolver cầm tay phải (chỉ xuống dưới theo trục cánh tay; khi giơ lên thì nòng súng hướng phía trước)
 		D("Right Arm", "Block", 0.26, 0.62, 0.34, 0, -1.0, -0.05, STEEL, "Metal"),
 		D("Right Arm", "Block", 0.16, 0.95, 0.16, 0, -1.55, -0.06, STEEL, "Metal"),
 		D("Right Arm", "Cyl", 0.4, 0.36, 0.36, 0, -1.05, -0.06, BRASS, "Metal", false, 0, 0, 90),
 		D("Right Arm", "Block", 0.24, 0.5, 0.28, 0, -0.85, 0.22, WOOD, "Wood", false, -30, 0, 0),
 		D("Right Arm", "Block", 0.2, 0.12, 0.2, 0, -2.05, -0.06, C(40, 40, 48), "Metal"),
+		-- Khẩu revolver thứ hai cầm tay trái (đối xứng tay phải)
+		D("Left Arm", "Block", 0.26, 0.62, 0.34, 0, -1.0, -0.05, STEEL, "Metal"),
+		D("Left Arm", "Block", 0.16, 0.95, 0.16, 0, -1.55, -0.06, STEEL, "Metal"),
+		D("Left Arm", "Cyl", 0.4, 0.36, 0.36, 0, -1.05, -0.06, BRASS, "Metal", false, 0, 0, 90),
+		D("Left Arm", "Block", 0.24, 0.5, 0.28, 0, -0.85, 0.22, WOOD, "Wood", false, -30, 0, 0),
+		D("Left Arm", "Block", 0.2, 0.12, 0.2, 0, -2.05, -0.06, C(40, 40, 48), "Metal"),
 	},
 }
+
+-- Khăn choàng lang bạt: MỘT dải vải dài gồm nhiều đốt nối chuỗi (Link = hàn vào đốt trước), mỗi đốt xoay quanh mép trên
+-- để cả dải uốn lượn như vải thật; Follow = hệ số lực bạt theo vận tốc mỗi đốt (các đốt cộng dồn)
+do
+	local n = 9
+	local len = 0.46
+	for i = 1, n do
+		local first = i == 1
+		local col = if i % 4 == 0 then C(140, 30, 34) else BANDANA
+		table.insert(GunslingerConfig.Look.Decor, D("Torso", "Block", 0.62 - i * 0.012, len, 0.06,
+			first and 0.38 or 0, first and 0.82 or -len, first and 0.7 or 0, col, "Fabric", false, 0, 0, 0,
+			{ Link = not first, Sway = true, SwayAmp = 0.05, SwaySpeed = 3.0 + i * 0.12, Hinge = V(0, len / 2, 0), Phase = i * 0.55, Follow = 0.2 }))
+	end
+end
 
 
 -- Thể trạng: Drain = tốn/giây khi chạy, Regen = hồi/giây

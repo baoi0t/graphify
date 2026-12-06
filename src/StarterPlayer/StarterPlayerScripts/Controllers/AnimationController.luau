@@ -641,6 +641,156 @@ function AnimationController.GetGunAimDir(character: Model, hand: string?): Vect
 	return gunAimDir(character, hand)
 end
 
+-- VẬT LÝ KHĂN (Verlet): chuỗi weld DynamicDecorWeld có attr Follow (đốt đầu Part0 = Torso, đốt sau Part0 = đốt trước).
+-- Hạt mô phỏng trong không gian thế giới: trọng lực + gió + cản + ràng buộc độ dài + tựa lên lưng/chân; rồi đặt C0 từng đốt khớp với hạt.
+local scarfState: any = setmetatable({}, { __mode = "k" })
+
+local function buildScarfChain(model: Model): any
+	local byPart0: any = {}
+	local first: any = nil
+	for _, d in model:GetDescendants() do
+		if d:IsA("Weld") and d.Name == "DynamicDecorWeld" and d:GetAttribute("Follow") ~= nil then
+			local w: any = d
+			if w.Part0 and w.Part0.Name == "Decor" then
+				byPart0[w.Part0] = w
+			else
+				first = w
+			end
+		end
+	end
+	if not first then
+		return nil
+	end
+	local chain: any = {}
+	local cur: any = first
+	while cur and #chain < 24 do
+		table.insert(chain, cur)
+		cur = byPart0[cur.Part1]
+	end
+	return chain
+end
+
+local function updateScarfPhysics(model: Model, root: BasePart?, dt: number): ()
+	if not root then
+		return
+	end
+	local clock = os.clock()
+	local st: any = scarfState[model]
+	if st and #st.chain == 0 and clock < st.retry then
+		return
+	end
+	if not st or #st.chain == 0 or st.chain[1].Parent == nil or st.chain[#st.chain].Parent == nil then
+		local chain = buildScarfChain(model)
+		if not chain or #chain == 0 then
+			scarfState[model] = { chain = {}, retry = clock + 1.5 }
+			return
+		end
+		st = { chain = chain, len = {}, pos = {}, prev = {}, base1 = getBaseC0(chain[1] :: any) }
+		for i, w in chain do
+			st.len[i] = w.Part1.Size.Y
+		end
+		scarfState[model] = st
+		st.needInit = true
+	end
+
+	local chain: any = st.chain
+	local n: number = #chain
+	local len: any = st.len
+	local pos: any = st.pos
+	local prev: any = st.prev
+	local torso: any = chain[1].Part0
+	if not torso then
+		return
+	end
+	local rootCF: CFrame = root.CFrame
+	local anchorCF: CFrame = torso.CFrame * st.base1 * CFrame.new(0, len[1] / 2, 0)
+	local anchor: Vector3 = anchorCF.Position
+
+	-- Khởi tạo / dịch chuyển tức thì: thả thẳng xuống từ mỏm neo
+	if st.needInit or (pos[0] and (pos[0] - anchor).Magnitude > 10) then
+		st.needInit = false
+		local down = -torso.CFrame.UpVector
+		pos[0] = anchor
+		prev[0] = anchor
+		local acc = 0
+		for i = 1, n do
+			acc += len[i]
+			pos[i] = anchor + down * acc
+			prev[i] = pos[i]
+		end
+	end
+
+	local sub = 2
+	local h = math.min(dt, 1 / 30) / sub
+	local damp = math.exp(-2.2 * h)
+	local t = clock
+	local wind = Vector3.new(math.sin(t * 0.9) * 5 + math.sin(t * 2.3) * 3, math.sin(t * 1.7) * 1.5, math.cos(t * 0.7 + 1) * 5 + math.sin(t * 2.9) * 3)
+	local accel = Vector3.new(0, -38, 0) + wind
+
+	for _ = 1, sub do
+		for i = 1, n do
+			local p = pos[i]
+			local v = (p - prev[i]) * damp
+			prev[i] = p
+			pos[i] = p + v + accel * (h * h)
+		end
+		for _ = 1, 5 do
+			pos[0] = anchor
+			for i = 1, n do
+				local a = pos[i - 1]
+				local b = pos[i]
+				local d = b - a
+				local m = d.Magnitude
+				if m > 1e-4 then
+					local diff = (m - len[i]) / m
+					if i == 1 then
+						pos[i] = b - d * diff
+					else
+						local c = d * (diff * 0.5)
+						pos[i - 1] = a + c
+						pos[i] = b - c
+					end
+				end
+			end
+			-- Tựa lên thân/chân (tấm phẳng sau lưng): không cho hạt xuyến vào người
+			for i = 1, n do
+				local lp = rootCF:PointToObjectSpace(pos[i])
+				if math.abs(lp.X) < 1.15 and lp.Y > -3.2 and lp.Y < 1.3 and lp.Z < 0.66 and lp.Z > -0.7 then
+					pos[i] = rootCF:PointToWorldSpace(Vector3.new(lp.X, lp.Y, 0.66))
+				end
+			end
+		end
+	end
+	pos[0] = anchor
+
+	-- Đặt C0 từng đốt theo đường nối hai hạt (trục Y đốt hướng lên mép treo, trục Z đốt hướng ra sau lưng)
+	local hint = rootCF.LookVector
+	local prevCF: CFrame? = nil
+	for i = 1, n do
+		local a = pos[i - 1]
+		local b = pos[i]
+		local up = a - b
+		if up.Magnitude < 1e-4 then
+			up = Vector3.yAxis
+		end
+		up = up.Unit
+		local z = -hint + up * hint:Dot(up)
+		if z.Magnitude < 1e-3 then
+			z = rootCF.RightVector
+		end
+		z = z.Unit
+		local x = up:Cross(z)
+		local cf = CFrame.fromMatrix((a + b) / 2, x, up, z)
+		local w: any = chain[i]
+		if i == 1 or not prevCF then
+			w.C0 = torso.CFrame:ToObjectSpace(cf)
+		else
+			w.C0 = prevCF:ToObjectSpace(cf)
+		end
+		prevCF = cf
+	end
+end
+
 local function updateModelAnimation(model: Model, isDummy: boolean, now: number, dt: number): ()
 	local joints = getJoints(model)
 	local act = activeActions[model]
@@ -701,10 +851,25 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 
 	for _, desc in model:GetDescendants() do
 		if desc:IsA("Weld") and desc.Name == "DynamicDecorWeld" then
+			if desc:GetAttribute("Follow") ~= nil then
+				continue -- khăn dùng vật lý riêng (updateScarfPhysics)
+			end
 			local baseC0 = getBaseC0(desc :: any)
 			local swayAmp = (desc:GetAttribute("SwayAmp") :: number?) or 0.06
 			local swaySpeed = (desc:GetAttribute("SwaySpeed") :: number?) or 2.6
 			local phase = (desc:GetAttribute("Phase") :: number?) or 0
+			local hinge = desc:GetAttribute("Hinge") :: Vector3?
+			if hinge then
+				-- Dải khăn/vải treo: xoay quanh điểm treo, bạt ngược hướng vận tốc (local) + gió nhẹ + đung đưa
+				local lv = if rootPart and rootPart:IsA("BasePart") then rootPart.CFrame:VectorToObjectSpace(vel) else Vector3.zero
+				local wind = math.sin(now * 0.7 + phase * 0.3) * 0.5 + math.sin(now * 1.9 + phase) * 0.5
+				local flutter = math.sin(now * swaySpeed * (1 + speedFactor) + phase) * swayAmp * (1 + speedFactor * 1.5)
+				local follow = (desc:GetAttribute("Follow") :: number?) or 1
+				local pitch = (-math.clamp(-lv.Z / 16, -0.2, 1.1) * 0.8 - 0.08 + wind * 0.1) * follow
+				local roll = (-math.clamp(lv.X / 16, -0.8, 0.8) * 0.7 + wind * 0.08) * follow
+				desc.C0 = baseC0 * CFrame.new(hinge) * CFrame.Angles(pitch + flutter, flutter * 0.5, roll + flutter * 0.4) * CFrame.new(-hinge)
+				continue
+			end
 			local dynSpeed = swaySpeed * (1 + speedFactor * 1.4)
 			local dynAmp = swayAmp * (1 + speedFactor * 1.6)
 			local angle = math.sin(now * dynSpeed + phase) * dynAmp
@@ -713,6 +878,8 @@ local function updateModelAnimation(model: Model, isDummy: boolean, now: number,
 			desc.C0 = baseC0 * CFrame.new(0, bob, 0) * CFrame.Angles(angle + trailAngle, angle * 0.45, 0)
 		end
 	end
+
+	updateScarfPhysics(model, if rootPart and rootPart:IsA("BasePart") then rootPart else nil, dt)
 end
 
 function AnimationController.Init(): ()
