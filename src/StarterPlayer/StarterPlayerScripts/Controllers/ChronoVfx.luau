@@ -420,63 +420,42 @@ local function updateStands(dt)
 
 		-- thân + đầu + mặt
 		P.Torso.CFrame = up
-		P.Chest.CFrame = up * CF(0, 0.35 * S, -0.45 * S)
-		P.Head.CFrame = up * CF(0, 1.6 * S, -0.04 * S)
-		P.EyeL.CFrame = P.Head.CFrame * CF(-0.24 * S, 0.1 * S, -0.52 * S)
-		P.EyeR.CFrame = P.Head.CFrame * CF(0.24 * S, 0.1 * S, -0.52 * S)
+		P.Chest.CFrame = up * CF(0, 0.35 * S, -0.55 * S)
+		P.Head.CFrame = up * CF(0, 1.55 * S, 0)
+		P.EyeL.CFrame = P.Head.CFrame * CF(-0.25 * S, 0.1 * S, -0.62 * S)
+		P.EyeR.CFrame = P.Head.CFrame * CF(0.25 * S, 0.1 * S, -0.62 * S)
 
-		-- 2 tay 3 khúc (vai→khuỷu→cổ tay→nắm đấm)
+		-- 2 tay kiểu R6: khối 1x2x1 xoay quanh VAI (θ>0 = vung ra trước)
 		for _, side in { -1, 1 } do
 			local k = if side < 0 then "L" else "R"
-			local sh = up:PointToWorldSpace(V3(side * 1.2 * S, 0.75 * S, 0))
-			local goal = up:PointToWorldSpace(V3(side * 1.5 * S, -0.85 * S, -0.5 * S))
+			local th = rad(8) * sin(now * 2.4 + side)
 			if barrage then
-				local ph = abs(sin(now * 26 + (if side < 0 then 0 else math.pi / 2)))
-				local hit = tpos + V3(sin(now * 13 + side * 2) * 0.9, cos(now * 17 + side) * 0.7, 0)
-				goal = sh:Lerp(hit, 0.35 + 0.65 * ph)
+				th = rad(72 + 24 * sin(now * 28 + (if side < 0 then 0 else math.pi)))
 			elseif sincePunch < 0.5 then
-				local guard = up:PointToWorldSpace(V3(side * 0.75 * S, 0.1 * S, -1.1 * S))
+				th = rad(42)
 				if side == pside and sincePunch < 0.24 then
-					local low = if step == 4 then up:PointToWorldSpace(V3(side * 0.9 * S, -1.5 * S, -0.5 * S)) else guard
-					local hit = if step == 4 then tpos + V3(0, 0.7, 0) else tpos + V3(0, 0.1, 0)
-					goal = low:Lerp(hit, math.min(e, 1))
-				else
-					goal = goal:Lerp(guard, 0.8)
+					if step == 4 then
+						th = rad(-15 + 165 * math.min(e, 1))
+					else
+						th = rad(55 + 40 * math.min(e, 1))
+					end
 				end
 			end
-			local pole = up:VectorToWorldSpace(V3(side * 0.8, -0.6, 0.6))
-			local elbow, wrist = solveLimb(sh, goal, S, S, pole)
-			seg(P["ArmU" .. k], sh, elbow, 0.55 * S)
-			seg(P["ArmF" .. k], elbow, wrist, 0.5 * S)
-			local fd = wrist - elbow
-			fd = if fd.Magnitude > 1e-3 then fd.Unit else face
-			local fs = 0.75 * S
-			P["Fist" .. k].Size = V3(fs, fs, fs)
-			P["Fist" .. k].CFrame = CFrame.lookAt(wrist + fd * fs * 0.35, wrist + fd * 2, if abs(fd.Y) > 0.97 then V3(1, 0, 0) else UP)
+			local sh = up * CF(side * 1.5 * S, 1.0 * S, 0)
+			P["Arm" .. k].CFrame = sh * ANG(0, -side * rad(6), 0) * ANG(th, 0, 0) * CF(0, -1.0 * S, 0)
 		end
 
-		-- 2 chân 3 khúc (hông→gối→mắt cá→bàn chân)
+		-- 2 chân kiểu R6: khối 1x2x1 xoay quanh HÔNG
 		for _, side in { -1, 1 } do
 			local k = if side < 0 then "L" else "R"
-			local hip = base:PointToWorldSpace(V3(side * 0.5 * S, -1.0 * S, 0))
-			local rel = V3(side * 0.7 * S, -3.05 * S + sin(now * 2.4 + side) * 0.12 * S, 0)
+			local th = rad(6) * sin(now * 2.4 + side)
 			if barrage then
-				if side == 1 then
-					rel = V3(0.6 * S, -1.9 * S, 1.4 * S)
-				end
+				th = if side == 1 then rad(78) else rad(-22)
 			elseif e > 0 then
-				if side == pside then
-					rel = V3(side * 0.7 * S, -3.05 * S + e * 0.15 * S, -e * 1.2 * S)
-				else
-					rel = V3(side * 0.7 * S, -3.05 * S + e * 0.7 * S, e * 1.1 * S)
-				end
+				th = if side == pside then rad(38) * e else -rad(30) * e
 			end
-			local ankleGoal = base:PointToWorldSpace(rel)
-			local knee, ankle = solveLimb(hip, ankleGoal, 1.1 * S, 1.1 * S, base:VectorToWorldSpace(V3(0, 0.15, -1)))
-			seg(P["LegU" .. k], hip, knee, 0.7 * S)
-			seg(P["LegF" .. k], knee, ankle, 0.6 * S)
-			P["Foot" .. k].Size = V3(0.62 * S, 0.34 * S, 1.0 * S)
-			P["Foot" .. k].CFrame = CFrame.lookAt(ankle, ankle + face) * CF(0, -0.15 * S, -0.3 * S)
+			local hip = up * CF(side * 0.5 * S, -1.0 * S, 0)
+			P["Leg" .. k].CFrame = hip * ANG(th, 0, 0) * CF(0, -1.0 * S, 0)
 		end
 
 		-- độ trong suốt
@@ -486,26 +465,33 @@ local function updateStands(dt)
 		end
 		P.Chest.Transparency = math.max(tr, 0.2)
 
-		-- tay ma ORA ORA: chỏm cầu quanh mục tiêu
+		-- tay ma ORA ORA: chùm nắm đấm bay CÙNG 1 HƯỚNG (hướng đấm), so le cao/thấp/trái/phải,
+		-- mỗi nắm có vệt tốc độ kéo dài phía sau (như ảnh tham khảo)
 		st.GA += ((if barrage then 1 else 0) - st.GA) * math.min(1, dt * 12)
 		if st.GA > 0.03 then
 			ensureGhosts(st)
 			st.GhostParked = false
 			local n = #st.Ghost
 			local rightF = face:Cross(UP)
-			local gt = 1 - 0.5 * st.GA
+			local origin = st.Pos + V3(0, 0.6 * S, 0)
+			local reach = (tpos - st.Pos).Magnitude + 3.2
 			for i, g in st.Ghost do
-				local t = (i - 0.5) / n
-				local z = 0.7 - t * 0.9
-				local sp = math.sqrt(math.max(1 - z * z, 0))
-				local az = i * 2.39996
-				local dirw = rightF * (sp * cos(az)) + UP * (sp * sin(az)) - face * z
-				local pulse = 0.5 + 0.5 * sin(now * 30 + i * 1.9)
-				local dist = 2.9 - pulse * 1.3
-				local fistPos = tpos + dirw * dist
-				seg(g.Arm, tpos + dirw * (dist + 1.7), fistPos, 0.42)
-				g.Fist.CFrame = CFrame.lookAt(fistPos, tpos, if abs(dirw.Y) > 0.97 then V3(1, 0, 0) else UP)
-				g.Arm.Transparency = gt
+				local r1 = (i * 0.61803) % 1
+				local r2 = (i * 0.38197 + 0.27) % 1
+				local r3 = (i * 0.7549 + 0.11) % 1
+				local u = (now * (3.2 + r3 * 1.6) + r1) % 1
+				local dist = 1.6 + u * reach
+				local spread = 0.35 + 0.9 * u
+				local lx = (r1 * 2 - 1) * 2.9 * spread
+				local ly = (r2 * 2 - 0.55) * 1.9 * spread
+				local fistPos = origin + face * dist + rightF * lx + UP * ly
+				local len = 2.4 + r3 * 2.6
+				local fa = math.clamp(math.min(u, 1 - u) * 6, 0, 1)
+				local gt = 1 - (0.15 + 0.55 * fa) * st.GA
+				g.Fist.CFrame = CFrame.lookAt(fistPos, fistPos + face)
+				g.Arm.Size = V3(0.34 * S, 0.34 * S, len)
+				g.Arm.CFrame = CFrame.lookAt(fistPos - face * (len / 2 + 0.45 * S), fistPos - face * (len + 1))
+				g.Arm.Transparency = math.min(1, gt + 0.25)
 				g.Fist.Transparency = gt
 			end
 		elseif not st.GhostParked then
@@ -531,21 +517,18 @@ local function getStand(char)
 	end
 	local S = ChronoConfig.Stand.Scale or 1.25
 	local c = ChronoConfig.Stand.Color
+	-- Đúng tỷ lệ R6: thân 2x2x1, đầu, tay/chân 1x2x1
 	local P = {
-		Torso = newStandPart(V3(1.7 * S, 2.0 * S, 0.85 * S), c),
-		Chest = newStandPart(V3(0.7 * S, 0.7 * S, 0.1 * S), GOLD),
-		Head = newStandPart(V3(1.0 * S, 1.1 * S, 1.0 * S), c),
-		EyeL = newStandPart(V3(0.24 * S, 0.12 * S, 0.06 * S), WHITE, 0.1),
-		EyeR = newStandPart(V3(0.24 * S, 0.12 * S, 0.06 * S), WHITE, 0.1),
+		Torso = newStandPart(V3(2 * S, 2 * S, 1 * S), c),
+		Chest = newStandPart(V3(0.8 * S, 0.8 * S, 0.1 * S), GOLD),
+		Head = newStandPart(V3(1.2 * S, 1.1 * S, 1.2 * S), c),
+		EyeL = newStandPart(V3(0.26 * S, 0.12 * S, 0.06 * S), WHITE, 0.1),
+		EyeR = newStandPart(V3(0.26 * S, 0.12 * S, 0.06 * S), WHITE, 0.1),
+		ArmL = newStandPart(V3(1 * S, 2 * S, 1 * S), c),
+		ArmR = newStandPart(V3(1 * S, 2 * S, 1 * S), c),
+		LegL = newStandPart(V3(1 * S, 2 * S, 1 * S), c),
+		LegR = newStandPart(V3(1 * S, 2 * S, 1 * S), c),
 	}
-	for _, k in { "L", "R" } do
-		P["ArmU" .. k] = newStandPart(V3(0.5, 0.5, 1), c)
-		P["ArmF" .. k] = newStandPart(V3(0.5, 0.5, 1), c)
-		P["Fist" .. k] = newStandPart(V3(0.7, 0.7, 0.7), GOLD)
-		P["LegU" .. k] = newStandPart(V3(0.5, 0.5, 1), c)
-		P["LegF" .. k] = newStandPart(V3(0.5, 0.5, 1), c)
-		P["Foot" .. k] = newStandPart(V3(0.5, 0.3, 1), c)
-	end
 	local list = {}
 	for _, p in P do
 		table.insert(list, p)
