@@ -149,37 +149,40 @@ end
 -- M1 kiểu TSB: gồng cực ngắn rồi bật đấm giật (out = tới nhanh, giảm tốc cuối), giữ nắm đấm một nhịp rồi thu về thế đấm bốc
 local PUNCH_R = {
 	F(0, {}),
-	F(0.12, { rw = 36, rp = 10, rsx = 38, rsy = 18, rsz = 26, lsx = 82, lhx = -20 }),
-	F(0.3, { out = true, rw = -24, rp = 15, ry = -0.35, rz = -0.18, np = -8, nw = 8, rsx = 94, rsy = 0, rsz = 2, lsx = 46, lsz = -26, lhx = -32, rhx = 22 }),
-	F(0.55, { rw = -16, rp = 12, ry = -0.3, rsx = 88, rsz = 4, lsx = 52, lsz = -24 }),
+	F(0.1, { rw = 34, rp = 12, rsx = 38, rsy = 18, rsz = 26, lsx = 82, lhx = -20 }),
+	F(0.26, { out = true, rw = -44, rp = 24, ry = -0.38, rz = -0.2, np = -10, nw = 14, rsx = 94, rsy = 0, rsz = 2, lsx = 34, lsz = -28, lhx = -38, rhx = 26 }),
+	F(0.42, { rw = -34, rp = 18, ry = -0.3, rsx = 88, rsz = 4, lsx = 40, lsz = -26 }),
+	F(0.7, { rw = 10, rp = 10, rsx = 66, rsz = 12, lsx = 76 }),
 	F(1, {}),
 }
 
 -- Móc trái: văng cung ngang, thân quật mạnh sang trái
 local PUNCH_L = {
 	F(0, {}),
-	F(0.12, { rw = -6, rp = 12, rr = -3, lsx = 40, lsy = -28, lsz = -46, rsx = 72 }),
-	F(0.3, { out = true, rw = 48, rp = 11, rr = 3, ry = -0.25, rz = -0.15, np = -6, nw = -36, lsx = 90, lsy = 14, lsz = -12, rsx = 40, rsz = 24 }),
-	F(0.55, { rw = 40, lsx = 84, lsz = -14, rsx = 46 }),
+	F(0.1, { rw = -14, rp = 14, rr = -3, lsx = 40, lsy = -28, lsz = -46, rsx = 76 }),
+	F(0.26, { out = true, rw = 72, rp = 22, rr = 3, ry = -0.28, rz = -0.18, np = -6, nw = -40, lsx = 90, lsy = 14, lsz = -12, rsx = 36, rsz = 26, lhx = -14, rhx = 34 }),
+	F(0.42, { rw = 62, rp = 16, lsx = 84, lsz = -14, rsx = 44 }),
+	F(0.7, { rw = 8, rp = 10, lsx = 62, rsx = 70 }),
 	F(1, {}),
 }
 
 -- Đấm thẳng phải hạ trọng tâm: gối sụp rồi dồn cả người vào nắm đấm
 local PUNCH_R2 = {
 	F(0, {}),
-	F(0.14, { rw = 42, rp = 20, rz = -0.36, rsx = 22, rsy = 24, rsz = 30, lsx = 84, lhx = -24, rhx = 24 }),
-	F(0.32, { out = true, rw = -42, rp = 18, ry = -0.42, rz = -0.28, np = -10, nw = 14, rsx = 100, rsy = -6, rsz = 0, lsx = 36, lsz = -30, lhx = -36, rhx = 26 }),
-	F(0.58, { rw = -30, rp = 14, ry = -0.36, rsx = 94, lsx = 44 }),
+	F(0.12, { rw = 44, rp = 24, rz = -0.4, rsx = 22, rsy = 24, rsz = 30, lsx = 84, lhx = -24, rhx = 24 }),
+	F(0.28, { out = true, rw = -48, rp = 28, ry = -0.45, rz = -0.32, np = -12, nw = 16, rsx = 100, rsy = -6, rsz = 0, lsx = 32, lsz = -30, lhx = -40, rhx = 28 }),
+	F(0.44, { rw = -38, rp = 20, ry = -0.4, rsx = 94, lsx = 40 }),
+	F(0.72, { rw = 10, rp = 10, rsx = 66, lsx = 76 }),
 	F(1, {}),
 }
 
 -- Cú hất tung: ngồi sụp thật thấp, bật lên quét nắm đấm từ dưới lên
 local PUNCH_HEAVY = {
 	F(0, {}),
-	F(0.28, { rz = -0.88, rp = 28, rw = 32, np = -14, rsx = -26, rsz = 22, lsx = 44, lsz = -22, lhx = -36, rhx = 32 }),
-	F(0.46, { out = true, rz = 0.38, rp = -14, rw = -32, ry = -0.38, np = 10, nw = 6, rsx = 165, rsz = 6, lsx = 24, lsz = -30, lhx = -20, rhx = 14 }),
-	F(0.72, { rz = 0.28, rp = -10, rw = -22, rsx = 150, rsz = 8, lsx = 30 }),
-	F(0.9, { rz = 0, rp = 4, rsx = 96 }),
+	F(0.22, { rz = -0.55, rp = 14, rw = 34, np = -6, rsx = 40, rsz = 24, lsx = 50, lsz = -26, lhx = -30, rhx = 20 }),
+	F(0.4, { out = true, rz = -0.1, rp = -38, rw = -30, ry = -0.2, np = 18, nw = 8, rsx = 18, rsz = 20, lsx = 24, lsz = -20, lhx = -22, rhx = 88 }),
+	F(0.62, { rz = -0.1, rp = -30, rw = -24, rsx = 20, rsz = 20, lsx = 24, rhx = 80 }),
+	F(0.85, { rz = 0, rp = 6, rw = 14, rhx = 10, rsx = 60, lsx = 70 }),
 	F(1, {}),
 }
 
@@ -219,7 +222,7 @@ function ChronoAnimations.ComputeAction(name, p, t, _side, _intensity)
 	if name == "C_Barrage" then
 		-- Loạt đấm TSB: hai nắm đấm thay nhau bật tới, thân xoắn theo từng nhát, người chúi và nảy theo nhịp
 		local s = sin(t * 52)
-		return hold({ rp = 18, rw = 0, ry = -0.28, rz = -0.2, np = -10, nw = 0, lsx = 84, lsz = -8, rsx = 84, rsz = 8, lhx = -26, rhx = 26 }, m, { lsx = s * 38, rsx = -s * 38, rw = -s * 24, rr = s * 2, rz = abs(s) * 0.07 })
+		return hold({ rp = 22, rw = 0, ry = -0.3, rz = -0.3, np = -12, nw = 0, lsx = 84, lsz = -8, rsx = 84, rsz = 8, lhx = -26, rhx = 26 }, m, { lsx = s * 38, rsx = -s * 38, rw = -s * 46, rr = s * 2, rz = abs(s) * 0.07 })
 	end
 	if name == "C_Freeze" then
 		-- Tay phải chỉ thẳng lên trời, tay trái hạ thủ ấn, hai chân mở vững, run nhẹ vì dồn lực
