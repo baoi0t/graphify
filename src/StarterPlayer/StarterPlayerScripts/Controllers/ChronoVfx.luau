@@ -520,9 +520,14 @@ local function updateStands(dt)
 		if not barrage and sincePunch < 0.24 then
 			e = sin(math.clamp(sincePunch / 0.24, 0, 1) * math.pi) * (if st.Heavy then 1.2 else 1)
 		end
-		local yaw, lean, roll = pside * e * rad(38), e * rad(12), 0
+		-- xoắn thân mạnh theo tay đấm; step 4 = cú đá (ngả thân ra sau)
+		local kick = step == 4 and not barrage
+		local yaw, lean, roll = pside * e * rad(55), e * rad(16), 0
+		if kick then
+			yaw, lean = pside * e * rad(20), -math.min(e, 1) * rad(32)
+		end
 		if barrage then
-			yaw, lean, roll = sin(now * 41) * rad(22), rad(10), sin(now * 43) * rad(7)
+			yaw, lean, roll = sin(now * 41) * rad(46), rad(14), sin(now * 43) * rad(7)
 		end
 		local up = base * CF(0, -0.9 * S, 0) * ANG(-lean, yaw, roll) * CF(0, 0.9 * S, 0)
 
@@ -541,8 +546,8 @@ local function updateStands(dt)
 			elseif sincePunch < 0.5 then
 				th = rad(42)
 				if side == pside and sincePunch < 0.24 then
-					if step == 4 then
-						th = rad(-15 + 165 * math.min(e, 1))
+					if kick then
+						th = rad(20)
 					else
 						th = rad(55 + 40 * math.min(e, 1))
 					end
@@ -558,7 +563,11 @@ local function updateStands(dt)
 			if barrage then
 				th = if side == 1 then rad(78) else rad(-22)
 			elseif e > 0 then
-				th = if side == pside then rad(38) * e else -rad(30) * e
+				if kick then
+					th = if side == pside then rad(80) * math.min(e, 1) else -rad(12) * math.min(e, 1)
+				else
+					th = if side == pside then rad(38) * e else -rad(30) * e
+				end
 			end
 			J[if side < 0 then "Left Hip" else "Right Hip"].Transform = ANG(0, 0, side * th)
 		end
