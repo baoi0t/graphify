@@ -505,11 +505,14 @@ local function handleSkillQ(player: Player, character: Model, aimDir: any): ()
 	setCooldown(player, "Q", cfg.Cooldown)
 	triggerSpellbladeWindow(character, ShopService.GetPlayerStats(player))
 	character:SetAttribute("ActionLockUntil", os.clock() + 0.8)
+	local empowered = ((character:GetAttribute("OverdriveUntil") :: number?) or 0) > os.clock()
+	local cityQ = BrawlerConfig.CityScale.Q
 
 	combatEffectRemote:FireAllClients({
 		Type = "SkillVfx",
 		Character = character,
 		SkillKey = "Q",
+		Empowered = empowered,
 		Origin = root.CFrame,
 	})
 
@@ -523,8 +526,9 @@ local function handleSkillQ(player: Player, character: Model, aimDir: any): ()
 				return
 			end
 			local forward = getAttackForward(curRoot, aimDir)
-			local boxCF = CFrame.lookAt(curRoot.Position + forward * 3.8, curRoot.Position + forward * 4.8)
-			local targets = findTargetsInBox(character, boxCF, Vector3.new(6.2, 5.5, 6.8))
+			local reach = if empowered then cityQ.Forward else 3.8
+			local boxCF = CFrame.lookAt(curRoot.Position + forward * reach, curRoot.Position + forward * (reach + 1))
+			local targets = findTargetsInBox(character, boxCF, if empowered then cityQ.Box else Vector3.new(6.2, 5.5, 6.8))
 			local isLast = i == 6
 			local stats = ShopService.GetPlayerStats(player)
 			local scaledDmg = cfg.Damage + stats.AD * cfg.AdRatio + stats.AP * cfg.ApRatio
@@ -559,6 +563,8 @@ local function handleSkillE(player: Player, character: Model, aimDir: any): ()
 	triggerSpellbladeWindow(character, ShopService.GetPlayerStats(player))
 	character:SetAttribute("ActionLockUntil", os.clock() + 0.55)
 
+	local empowered = ((character:GetAttribute("OverdriveUntil") :: number?) or 0) > os.clock()
+	local cityE = BrawlerConfig.CityScale.E
 	local forward = getAttackForward(root, aimDir)
 	applyVelocityImpulse(root, forward * 34 + Vector3.new(0, 26, 0), 0.24)
 
@@ -566,6 +572,7 @@ local function handleSkillE(player: Player, character: Model, aimDir: any): ()
 		Type = "SkillVfx",
 		Character = character,
 		SkillKey = "E",
+		Empowered = empowered,
 		Origin = root.CFrame,
 	})
 
@@ -578,8 +585,9 @@ local function handleSkillE(player: Player, character: Model, aimDir: any): ()
 			return
 		end
 		local curForward = getAttackForward(curRoot, aimDir)
-		local boxCF = CFrame.lookAt(curRoot.Position + curForward * 4.0, curRoot.Position + curForward * 5.0)
-		local targets = findTargetsInBox(character, boxCF, Vector3.new(7, 8, 7.5))
+		local reach = if empowered then cityE.Forward else 4.0
+		local boxCF = CFrame.lookAt(curRoot.Position + curForward * reach, curRoot.Position + curForward * (reach + 1))
+		local targets = findTargetsInBox(character, boxCF, if empowered then cityE.Box else Vector3.new(7, 8, 7.5))
 		local stats = ShopService.GetPlayerStats(player)
 		local scaledDmg = cfg.Damage + stats.AD * cfg.AdRatio + stats.AP * cfg.ApRatio
 		for _, target in targets do
@@ -601,6 +609,8 @@ local function handleSkillR(player: Player, character: Model, aimDir: any): ()
 	setCooldown(player, "R", cfg.Cooldown)
 	triggerSpellbladeWindow(character, ShopService.GetPlayerStats(player))
 	character:SetAttribute("ActionLockUntil", os.clock() + 0.65)
+	local empowered = ((character:GetAttribute("OverdriveUntil") :: number?) or 0) > os.clock()
+	local slamRadius: number = if empowered then BrawlerConfig.CityScale.R.Radius else 14
 
 	local forward = getAttackForward(root, aimDir)
 	applyVelocityImpulse(root, forward * 22 + Vector3.new(0, 18, 0), 0.18)
@@ -624,12 +634,12 @@ local function handleSkillR(player: Player, character: Model, aimDir: any): ()
 		combatEffectRemote:FireAllClients({
 			Type = "GroundSlamImpact",
 			Position = impactOrigin,
-			Radius = 14,
+			Radius = slamRadius,
 		})
 
 		local stats = ShopService.GetPlayerStats(player)
 		local scaledDmg = cfg.Damage + stats.AD * cfg.AdRatio + stats.AP * cfg.ApRatio + stats.BonusHP * cfg.HpRatio
-		local targets = findTargetsInRadius(character, impactOrigin, 14)
+		local targets = findTargetsInRadius(character, impactOrigin, slamRadius)
 		for _, target in targets do
 			local targetRoot = CombatUtils.GetRoot(target)
 			local radialDir = forward
@@ -640,7 +650,12 @@ local function handleSkillR(player: Player, character: Model, aimDir: any): ()
 					radialDir = flat.Unit
 				end
 			end
-			dealDamageToTarget(player, character, target, scaledDmg, radialDir, 56, 26, 0.75, true, "Slam")
+			local dmg = scaledDmg
+			if empowered and targetRoot then
+				local d = (targetRoot.Position - impactOrigin).Magnitude
+				dmg = scaledDmg * (1 - (1 - BrawlerConfig.CityScale.EdgeDamageMul) * math.clamp(d / slamRadius, 0, 1))
+			end
+			dealDamageToTarget(player, character, target, dmg, radialDir, if empowered then 110 else 56, if empowered then 40 else 26, 0.75, true, "Slam")
 		end
 	end)
 end
@@ -665,6 +680,7 @@ local function handleSkillF(player: Player, character: Model): ()
 		Type = "SkillVfx",
 		Character = character,
 		SkillKey = "F",
+		Radius = BrawlerConfig.CityScale.NovaRadius,
 		Origin = root.CFrame,
 	})
 
@@ -682,7 +698,7 @@ local function handleSkillF(player: Player, character: Model): ()
 		local novaOrigin = curRoot.Position
 		local stats = ShopService.GetPlayerStats(player)
 		local scaledDmg = cfg.Damage + stats.AD * cfg.AdRatio + stats.AP * cfg.ApRatio
-		local targets = findTargetsInRadius(character, novaOrigin, 20)
+		local targets = findTargetsInRadius(character, novaOrigin, BrawlerConfig.CityScale.NovaRadius)
 		for _, target in targets do
 			local targetRoot = CombatUtils.GetRoot(target)
 			local radialDir = Vector3.new(0, 0, -1)
@@ -693,7 +709,12 @@ local function handleSkillF(player: Player, character: Model): ()
 					radialDir = flat.Unit
 				end
 			end
-			dealDamageToTarget(player, character, target, scaledDmg, radialDir, 72, 34, 0.9, true, "Slam")
+			local dmg = scaledDmg
+			if targetRoot then
+				local d = (targetRoot.Position - novaOrigin).Magnitude
+				dmg = scaledDmg * (1 - (1 - BrawlerConfig.CityScale.EdgeDamageMul) * math.clamp(d / BrawlerConfig.CityScale.NovaRadius, 0, 1))
+			end
+			dealDamageToTarget(player, character, target, dmg, radialDir, 130, 50, 0.9, true, "Slam")
 		end
 
 		-- Kích hoạt trạng thái Cường hóa Chân Khí (Overdrive)

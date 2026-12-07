@@ -306,6 +306,7 @@ function VfxController.HandleEffect(data: any): ()
 
 		if skillKey == "Q" then
 			AnimationController.PlayAction(character, "Q", 0.78)
+			local qk = if data.Empowered then 7 else 1
 			if isLocal then
 				CameraController.TriggerSkillCamera("Q")
 			end
@@ -316,10 +317,10 @@ function VfxController.HandleEffect(data: any): ()
 					end
 					local root = character:FindFirstChild("HumanoidRootPart")
 					if root and root:IsA("BasePart") then
-						local punchPos = root.CFrame * CFrame.new(math.random(-12, 12) / 10, math.random(-5, 8) / 10, -3.5)
-						local orb = createEffectPart(Vector3.new(1.3, 1.3, 2.8), punchPos, Color3.fromRGB(255, 130, 40), Enum.PartType.Ball, 0.2)
+						local punchPos = root.CFrame * CFrame.new(math.random(-12, 12) / 10 * qk, math.random(-5, 8) / 10 * qk, -3.5 - (qk - 1) * 2.5)
+						local orb = createEffectPart(Vector3.new(1.3, 1.3, 2.8) * qk, punchPos, Color3.fromRGB(255, 130, 40), Enum.PartType.Ball, 0.2)
 						TweenService:Create(orb, TweenInfo.new(0.16), {
-							Size = Vector3.new(2.2, 2.2, 5.2),
+							Size = Vector3.new(2.2, 2.2, 5.2) * qk,
 							Transparency = 1,
 						}):Play()
 						Debris:AddItem(orb, 0.18)
@@ -328,6 +329,7 @@ function VfxController.HandleEffect(data: any): ()
 			end
 		elseif skillKey == "E" then
 			AnimationController.PlayAction(character, "E", 0.55)
+			local ek = if data.Empowered then 5 else 1
 			if isLocal then
 				CameraController.TriggerSkillCamera("E")
 			end
@@ -335,13 +337,13 @@ function VfxController.HandleEffect(data: any): ()
 				for k = 1, 3 do
 					task.delay((k - 1) * 0.08, function()
 						local ringCF = origin * CFrame.new(0, (k - 1) * 2.2, -1.5)
-						spawnShockwaveRing(ringCF, Vector3.new(0.35, 2, 2), Vector3.new(0.2, 8 + k * 2, 8 + k * 2), Color3.fromRGB(255, 205, 55), 0.34)
+						spawnShockwaveRing(ringCF, Vector3.new(0.35, 2, 2), Vector3.new(0.2, (8 + k * 2) * ek, (8 + k * 2) * ek), Color3.fromRGB(255, 205, 55), 0.34)
 					end)
 				end
 				local pillar = createEffectPart(Vector3.new(2.2, 10, 2.2), origin * CFrame.new(0, 4, -2), Color3.fromRGB(255, 190, 65), Enum.PartType.Cylinder, 0.35)
 				pillar.CFrame = (origin * CFrame.new(0, 4, -2)) * CFrame.Angles(0, 0, math.rad(90))
 				TweenService:Create(pillar, TweenInfo.new(0.32), {
-					Size = Vector3.new(16, 0.4, 0.4),
+					Size = Vector3.new(16 * ek, 0.4 * ek, 0.4 * ek),
 					Transparency = 1,
 				}):Play()
 				Debris:AddItem(pillar, 0.35)
@@ -357,6 +359,7 @@ function VfxController.HandleEffect(data: any): ()
 				CameraController.TriggerSkillCamera("F")
 			end
 			if typeof(origin) == "CFrame" then
+				local fr: number = (data.Radius :: number?) or 20
 				local chargeSphere = createEffectPart(Vector3.new(4, 4, 4), origin, Color3.fromRGB(255, 225, 95), Enum.PartType.Ball, 0.35)
 				TweenService:Create(chargeSphere, TweenInfo.new(0.28), {
 					Size = Vector3.new(1, 1, 1),
@@ -367,7 +370,7 @@ function VfxController.HandleEffect(data: any): ()
 				task.delay(0.28, function()
 					local nova = createEffectPart(Vector3.new(4, 4, 4), origin, Color3.fromRGB(255, 185, 55), Enum.PartType.Ball, 0.15)
 					TweenService:Create(nova, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						Size = Vector3.new(38, 38, 38),
+						Size = Vector3.new(fr * 1.9, fr * 1.9, fr * 1.9),
 						Transparency = 1,
 					}):Play()
 					Debris:AddItem(nova, 0.48)
@@ -375,13 +378,13 @@ function VfxController.HandleEffect(data: any): ()
 					local pillar = createEffectPart(Vector3.new(28, 6, 6), origin * CFrame.new(0, 8, 0), Color3.fromRGB(255, 220, 100), Enum.PartType.Cylinder, 0.2)
 					pillar.CFrame = (origin * CFrame.new(0, 8, 0)) * CFrame.Angles(0, 0, math.rad(90))
 					TweenService:Create(pillar, TweenInfo.new(0.45), {
-						Size = Vector3.new(36, 12, 12),
+						Size = Vector3.new(36 * fr / 20, 12 * fr / 20, 12 * fr / 20),
 						Transparency = 1,
 					}):Play()
 					Debris:AddItem(pillar, 0.48)
 
-					spawnShockwaveRing(origin * CFrame.new(0, -2.5, 0), Vector3.new(0.5, 4, 4), Vector3.new(0.25, 42, 42), Color3.fromRGB(255, 100, 35), 0.52)
-					spawnShockwaveRing(origin * CFrame.new(0, -2.3, 0), Vector3.new(0.4, 3, 3), Vector3.new(0.2, 30, 30), Color3.fromRGB(255, 230, 110), 0.4)
+					spawnShockwaveRing(origin * CFrame.new(0, -2.5, 0), Vector3.new(0.5, 4, 4), Vector3.new(0.25, fr * 2.1, fr * 2.1), Color3.fromRGB(255, 100, 35), 0.52 + fr / 100)
+					spawnShockwaveRing(origin * CFrame.new(0, -2.3, 0), Vector3.new(0.4, 3, 3), Vector3.new(0.2, fr * 1.5, fr * 1.5), Color3.fromRGB(255, 230, 110), 0.4 + fr / 150)
 					spawnSparks(origin.Position, Vector3.new(0, 1, 0), 16, Color3.fromRGB(255, 210, 85), 2.0)
 				end)
 			end
@@ -390,20 +393,21 @@ function VfxController.HandleEffect(data: any): ()
 		local pos = data.Position
 		if typeof(pos) == "Vector3" then
 			local groundCF = CFrame.new(pos.X, math.max(0.2, pos.Y - 2.6), pos.Z)
-			spawnShockwaveRing(groundCF, Vector3.new(0.5, 3, 3), Vector3.new(0.25, 30, 30), Color3.fromRGB(255, 90, 45), 0.46)
-			spawnShockwaveRing(groundCF * CFrame.new(0, 0.2, 0), Vector3.new(0.35, 2, 2), Vector3.new(0.2, 20, 20), Color3.fromRGB(255, 200, 70), 0.32)
+			local s: number = ((data.Radius :: number?) or 14) / 14
+			spawnShockwaveRing(groundCF, Vector3.new(0.5, 3, 3), Vector3.new(0.25, 30 * s, 30 * s), Color3.fromRGB(255, 90, 45), 0.46 + s * 0.05)
+			spawnShockwaveRing(groundCF * CFrame.new(0, 0.2, 0), Vector3.new(0.35, 2, 2), Vector3.new(0.2, 20 * s, 20 * s), Color3.fromRGB(255, 200, 70), 0.32 + s * 0.04)
 			local craterGlow = createEffectPart(Vector3.new(0.2, 6, 6), groundCF, Color3.fromRGB(255, 110, 40), Enum.PartType.Cylinder, 0.25)
 			craterGlow.CFrame = groundCF * CFrame.Angles(0, 0, math.rad(90))
 			TweenService:Create(craterGlow, TweenInfo.new(0.65), {
-				Size = Vector3.new(0.1, 22, 22),
+				Size = Vector3.new(0.1, 22 * s, 22 * s),
 				Transparency = 1,
 			}):Play()
 			Debris:AddItem(craterGlow, 0.68)
 
 			for i = 1, 12 do
 				local angle = (i / 12) * math.pi * 2
-				local rockPos = groundCF.Position + Vector3.new(math.cos(angle) * 5.5, 0.8, math.sin(angle) * 5.5)
-				local rock = createEffectPart(Vector3.new(1.9, 1.5, 1.9), CFrame.new(rockPos) * CFrame.Angles(angle, i, 0), Color3.fromRGB(95, 85, 80), Enum.PartType.Block, 0)
+				local rockPos = groundCF.Position + Vector3.new(math.cos(angle) * 5.5 * s, 0.8, math.sin(angle) * 5.5 * s)
+				local rock = createEffectPart(Vector3.new(1.9, 1.5, 1.9) * math.min(s, 3), CFrame.new(rockPos) * CFrame.Angles(angle, i, 0), Color3.fromRGB(95, 85, 80), Enum.PartType.Block, 0)
 				rock.Material = Enum.Material.Slate
 				TweenService:Create(rock, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 					Position = rockPos + Vector3.new(math.cos(angle) * 2.5, -1.8, math.sin(angle) * 2.5),

@@ -11,6 +11,7 @@ export type DummySpec = {
 	BodyColor: Color3,
 	ArmorColor: Color3,
 	KnockbackResistance: number,
+	Wander: { Center: Vector3, Radius: number, Speed: number }?,
 }
 
 local DummyService = {}
@@ -35,6 +36,18 @@ local DUMMY_SPECS: { DummySpec } = {
 		BodyColor = Color3.fromRGB(165, 175, 190),
 		ArmorColor = Color3.fromRGB(58, 66, 82),
 		KnockbackResistance = 0.65,
+	},
+	-- BOSS đi dạo quanh một điểm gần chỗ spawn (0,0.5,0)
+	{
+		Name = "Boss_Wanderer",
+		DisplayName = "Quỷ Vương Hộ Pháp",
+		Position = Vector3.new(25, 7, 15),
+		MaxHealth = 4000,
+		Scale = 2.2,
+		BodyColor = Color3.fromRGB(120, 60, 150),
+		ArmorColor = Color3.fromRGB(45, 20, 60),
+		KnockbackResistance = 0.9,
+		Wander = { Center = Vector3.new(25, 0, 15), Radius = 14, Speed = 9 },
 	},
 }
 
@@ -196,8 +209,9 @@ local function spawnDummy(spec: DummySpec): Model
 	weldParts(torso, head, CFrame.new(0, 1.5 * s, 0), CFrame.new(0, 0, 0), "Neck")
 	weldParts(torso, leftArm, CFrame.new(-1.5 * s, 0.5 * s, 0), CFrame.new(0, 0.5 * s, 0), "Left Shoulder")
 	weldParts(torso, rightArm, CFrame.new(1.5 * s, 0.5 * s, 0), CFrame.new(0, 0.5 * s, 0), "Right Shoulder")
-	weldParts(torso, leftLeg, CFrame.new(-0.5 * s, -2 * s, 0), CFrame.new(0, 0, 0), "Left Hip")
-	weldParts(torso, rightLeg, CFrame.new(0.5 * s, -2 * s, 0), CFrame.new(0, 0, 0), "Right Hip")
+	-- khớp hông đặt ở đỉnh chân (vị trí chân không đổi) để vung chân được
+	local leftHip = weldParts(torso, leftLeg, CFrame.new(-0.5 * s, -1 * s, 0), CFrame.new(0, 1 * s, 0), "Left Hip")
+	local rightHip = weldParts(torso, rightLeg, CFrame.new(0.5 * s, -1 * s, 0), CFrame.new(0, 1 * s, 0), "Right Hip")
 
 	local humanoid = Instance.new("Humanoid")
 	humanoid.MaxHealth = spec.MaxHealth
@@ -215,6 +229,45 @@ local function spawnDummy(spec: DummySpec): Model
 	createHealthBillboard(head, spec.DisplayName, humanoid)
 
 	model.Parent = getDummiesFolder()
+
+	-- BOSS: đi dạo ngẫu nhiên quanh tâm, vung chân theo tốc độ
+	if spec.Wander then
+		local w = spec.Wander
+		humanoid.WalkSpeed = w.Speed
+		pcall(function()
+			root:SetNetworkOwner(nil)
+		end)
+		task.spawn(function()
+			while model.Parent and humanoid.Health > 0 do
+				local ang = math.random() * math.pi * 2
+				local r = math.sqrt(math.random()) * w.Radius
+				local goal = w.Center + Vector3.new(math.cos(ang) * r, 0, math.sin(ang) * r)
+				humanoid:MoveTo(goal)
+				local t0 = os.clock()
+				while model.Parent and humanoid.Health > 0 and os.clock() - t0 < 8 do
+					local d = root.Position - goal
+					if Vector3.new(d.X, 0, d.Z).Magnitude < 3 then
+						break
+					end
+					task.wait(0.2)
+				end
+				humanoid:MoveTo(root.Position)
+				task.wait(1 + math.random() * 2)
+			end
+		end)
+		task.spawn(function()
+			local phase = 0
+			while model.Parent and humanoid.Health > 0 do
+				local v = root.AssemblyLinearVelocity
+				local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+				phase += 0.05 * speed * 0.7
+				local amp = math.clamp(speed / w.Speed, 0, 1) * 0.7
+				leftHip.Transform = CFrame.Angles(math.sin(phase) * amp, 0, 0)
+				rightHip.Transform = CFrame.Angles(-math.sin(phase) * amp, 0, 0)
+				task.wait(0.05)
+			end
+		end)
+	end
 
 	-- Tự hồi máu sau 4.5s không bị đánh
 	task.spawn(function()

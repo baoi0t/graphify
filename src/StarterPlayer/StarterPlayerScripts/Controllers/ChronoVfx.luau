@@ -203,6 +203,10 @@ local function getStand(char)
 			ArmR = newStandPart(V3(0.9, 2.6, 0.9), c),
 		},
 	}
+	st.ArmTrails = {
+		addWindTrail(J["Right Shoulder"].Part1),
+		addWindTrail(J["Left Shoulder"].Part1),
+	}
 	stands[char] = st
 	if not standConn then
 		standConn = RunService.RenderStepped:Connect(updateStands)
@@ -425,6 +429,32 @@ local function buildR6Stand(S, color)
 	return model, J, list, face, chest
 end
 
+-- vệt XÉ GIÓ trắng gắn ở đầu nắm đấm (Trail giữa 2 Attachment), mặc định tắt
+local function addWindTrail(part)
+	local hy = part.Size.Y / 2 - 0.1
+	local hx = part.Size.X / 2
+	local a0 = Instance.new("Attachment")
+	a0.Name = "WindA0"
+	a0.Position = V3(-hx * 1.6, -hy, 0)
+	a0.Parent = part
+	local a1 = Instance.new("Attachment")
+	a1.Name = "WindA1"
+	a1.Position = V3(hx * 1.6, -hy, 0)
+	a1.Parent = part
+	local t = Instance.new("Trail")
+	t.Attachment0, t.Attachment1 = a0, a1
+	t.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	t.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.5, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	t.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.2) })
+	t.Lifetime = 0.22
+	t.LightEmission = 1
+	t.FaceCamera = true
+	t.MinLength = 0.05
+	t.Enabled = false
+	t.Parent = part
+	return t
+end
+
 local GHOST_REACH = 0.75 -- studs mỗi bậc ảo ảnh phóng ra trước (chỉnh nếu muốn xa/gần hơn)
 
 local function ensureGhosts(st)
@@ -442,6 +472,22 @@ local function ensureGhosts(st)
 				Rank = rank,
 			})
 		end
+		-- dư ảnh nắm đấm TẢN QUANH thân stand (10 mỗi tay), so le góc/độ trễ/bán kính
+		for i = 1, 10 do
+			table.insert(st.Ghost, {
+				P = newStandPart(V3(0.9 * S, 1.8 * S, 0.9 * S), ChronoConfig.Stand.Color),
+				Key = key,
+				Delay = 1 + (i % 8),
+				Rank = 1 + (i % 3),
+				Scatter = true,
+				Ang = i * 2.399 + (if key == "L" then 0 else 1.7),
+				Rad = 1.1 + (i % 4) * 0.4,
+				Spd = 4 + (i % 5),
+			})
+		end
+	end
+	for _, g in st.Ghost do
+		g.Trail = addWindTrail(g.P)
 	end
 end
 
@@ -466,7 +512,11 @@ local function updateStands(dt)
 					p.Transparency = 1
 				end
 				st.FaceDecal.Transparency = 1
+				for _, t in st.ArmTrails do
+					t.Enabled = false
+				end
 				for _, g in st.Ghost do
+					g.Trail.Enabled = false
 					g.P.Transparency = 1
 				end
 			end
@@ -579,6 +629,11 @@ local function updateStands(dt)
 		end
 		st.Chest.Transparency = math.max(tr, 0.2)
 		st.FaceDecal.Transparency = tr
+		-- xé gió trắng ở 2 nắm đấm thật khi đang đấm
+		local windOn = barrage or sincePunch < 0.5
+		for _, t in st.ArmTrails do
+			t.Enabled = windOn
+		end
 
 		-- tay ma ORA ORA: chùm nắm đấm bay CÙNG 1 HƯỚNG (hướng đấm), so le cao/thấp/trái/phải,
 		-- mỗi nắm có vệt tốc độ kéo dài phía sau (như ảnh tham khảo)
@@ -608,12 +663,21 @@ local function updateStands(dt)
 				-- phóng ảo ảnh ra trước vừa phải (tối đa ~2.25 studs), xung theo nhịp đấm của từng tay
 				local pulse = 0.5 + 0.5 * sin(now * 41 + (if g.Key == "L" then 0 else math.pi))
 				local lead = GHOST_REACH * g.Rank * (0.4 + 0.6 * pulse) * st.GA
-				g.P.CFrame = CF(fwd * lead) * h[math.min(g.Delay + 1, #h)]
-				g.P.Transparency = 1 - (0.6 - 0.08 * g.Delay) * st.GA
+				local off = V3(0, 0, 0)
+				if g.Scatter then
+					-- quay tản quanh thân stand theo mặt phẳng ngang thân (phải/lên), mờ hơn bản trễ
+					local a = g.Ang + now * g.Spd
+					local r = g.Rad * S
+					off = up.RightVector * (cos(a) * r) + up.UpVector * (sin(a * 1.3) * r * 0.9)
+				end
+				g.P.CFrame = CF(fwd * lead + off) * h[math.min(g.Delay + 1, #h)]
+				g.Trail.Enabled = true
+				g.P.Transparency = 1 - (if g.Scatter then 0.4 - 0.03 * g.Delay else 0.6 - 0.08 * g.Delay) * st.GA
 			end
 		elseif not st.GhostParked then
 			st.GhostParked = true
 			for _, g in st.Ghost do
+				g.Trail.Enabled = false
 				g.P.CFrame = CF(0, -500, 0)
 				g.P.Transparency = 1
 			end

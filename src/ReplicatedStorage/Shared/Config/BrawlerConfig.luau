@@ -144,6 +144,15 @@ local BrawlerConfig = {
 		},
 	} :: { [string]: SkillConfig },
 
+	-- Cường hóa cấp THÀNH PHỐ: F bùng nổ diện rộng; trong Overdrive, Q/E/R được nâng tầm
+	CityScale = {
+		NovaRadius = 120,
+		EdgeDamageMul = 0.5, -- sát thương còn lại ở mép bán kính
+		Q = { Forward = 15, Box = Vector3.new(26, 18, 34) },
+		E = { Forward = 16, Box = Vector3.new(30, 44, 36) },
+		R = { Radius = 90 },
+	},
+
 	Overdrive = {
 		Duration = 8.0,
 		DamageMultiplier = 1.25,
