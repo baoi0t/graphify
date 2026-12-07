@@ -425,6 +425,8 @@ local function buildR6Stand(S, color)
 	return model, J, list, face, chest
 end
 
+local GHOST_REACH = 0.75 -- studs mỗi bậc ảo ảnh phóng ra trước (chỉnh nếu muốn xa/gần hơn)
+
 local function ensureGhosts(st)
 	if #st.Ghost > 0 then
 		return
@@ -432,11 +434,12 @@ local function ensureGhosts(st)
 	-- ảo ảnh tay mờ: mỗi tay thật có 3 bản trễ 2/4/6 khung hình, bám theo tay (không bay rời cơ thể)
 	local S = ChronoConfig.Stand.Scale or 1.25
 	for _, key in { "L", "R" } do
-		for _, delay in { 2, 4, 6 } do
+		for rank, delay in { 2, 4, 6 } do
 			table.insert(st.Ghost, {
 				P = newStandPart(V3(1 * S, 2 * S, 1 * S), ChronoConfig.Stand.Color),
 				Key = key,
 				Delay = delay,
+				Rank = rank,
 			})
 		end
 	end
@@ -590,9 +593,13 @@ local function updateStands(dt)
 		if st.GA > 0.03 then
 			ensureGhosts(st)
 			st.GhostParked = false
+			local fwd = up.LookVector
 			for _, g in st.Ghost do
 				local h = hist[g.Key]
-				g.P.CFrame = h[math.min(g.Delay + 1, #h)]
+				-- phóng ảo ảnh ra trước vừa phải (tối đa ~2.25 studs), xung theo nhịp đấm của từng tay
+				local pulse = 0.5 + 0.5 * sin(now * 41 + (if g.Key == "L" then 0 else math.pi))
+				local lead = GHOST_REACH * g.Rank * (0.4 + 0.6 * pulse) * st.GA
+				g.P.CFrame = CF(fwd * lead) * h[math.min(g.Delay + 1, #h)]
 				g.P.Transparency = 1 - (0.6 - 0.08 * g.Delay) * st.GA
 			end
 		elseif not st.GhostParked then
