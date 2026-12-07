@@ -242,8 +242,7 @@ local function destroyStand(char)
 		st.Model:Destroy()
 	end
 	for _, g in st.Ghost do
-		g.Arm:Destroy()
-		g.Fist:Destroy()
+		g.P:Destroy()
 	end
 end
 
@@ -430,12 +429,16 @@ local function ensureGhosts(st)
 	if #st.Ghost > 0 then
 		return
 	end
+	-- ảo ảnh tay mờ: mỗi tay thật có 3 bản trễ 2/4/6 khung hình, bám theo tay (không bay rời cơ thể)
 	local S = ChronoConfig.Stand.Scale or 1.25
-	for _ = 1, ChronoConfig.Stand.Ghosts or 28 do
-		table.insert(st.Ghost, {
-			Arm = newStandPart(V3(0.4, 0.4, 1), ChronoConfig.Stand.Color),
-			Fist = newStandPart(V3(0.7 * S, 0.7 * S, 0.7 * S), ChronoConfig.Stand.Color),
-		})
+	for _, key in { "L", "R" } do
+		for _, delay in { 2, 4, 6 } do
+			table.insert(st.Ghost, {
+				P = newStandPart(V3(1 * S, 2 * S, 1 * S), ChronoConfig.Stand.Color),
+				Key = key,
+				Delay = delay,
+			})
+		end
 	end
 end
 
@@ -461,8 +464,7 @@ local function updateStands(dt)
 				end
 				st.FaceDecal.Transparency = 1
 				for _, g in st.Ghost do
-					g.Arm.Transparency = 1
-					g.Fist.Transparency = 1
+					g.P.Transparency = 1
 				end
 			end
 			continue
@@ -517,7 +519,7 @@ local function updateStands(dt)
 		end
 		local yaw, lean, roll = pside * e * rad(38), e * rad(12), 0
 		if barrage then
-			yaw, lean, roll = sin(now * 31) * rad(22), rad(10), sin(now * 43) * rad(7)
+			yaw, lean, roll = sin(now * 41) * rad(22), rad(10), sin(now * 43) * rad(7)
 		end
 		local up = base * CF(0, -0.9 * S, 0) * ANG(-lean, yaw, roll) * CF(0, 0.9 * S, 0)
 
@@ -531,7 +533,8 @@ local function updateStands(dt)
 			local k = if side < 0 then "L" else "R"
 			local th = rad(8) * sin(now * 2.4 + side)
 			if barrage then
-				th = rad(72 + 24 * sin(now * 28 + (if side < 0 then 0 else math.pi)))
+				-- đấm luân phiên ~13 nhịp/s (mỗi tay ~6.5Hz)
+				th = rad(65 + 25 * sin(now * 41 + (if side < 0 then 0 else math.pi)))
 			elseif sincePunch < 0.5 then
 				th = rad(42)
 				if side == pside and sincePunch < 0.24 then
@@ -567,40 +570,36 @@ local function updateStands(dt)
 
 		-- tay ma ORA ORA: chùm nắm đấm bay CÙNG 1 HƯỚNG (hướng đấm), so le cao/thấp/trái/phải,
 		-- mỗi nắm có vệt tốc độ kéo dài phía sau (như ảnh tham khảo)
+		-- lịch sử CFrame 2 tay thật (tính từ thân + Motor6D vai) để vẽ ảo ảnh trễ
+		local hist = st.Hist
+		if not hist then
+			hist = { L = {}, R = {} }
+			st.Hist = hist
+		end
+		for _, key in { "L", "R" } do
+			local m = J[if key == "L" then "Left Shoulder" else "Right Shoulder"]
+			local h = hist[key]
+			table.insert(h, 1, up * m.C0 * m.Transform * m.C1:Inverse())
+			if #h > 9 then
+				table.remove(h)
+			end
+		end
+
+		-- ảo ảnh tay mờ trễ vài khung hình khi ORA ORA (bám theo tay thật)
 		st.GA += ((if barrage then 1 else 0) - st.GA) * math.min(1, dt * 12)
 		if st.GA > 0.03 then
 			ensureGhosts(st)
 			st.GhostParked = false
-			local n = #st.Ghost
-			local rightF = face:Cross(UP)
-			local origin = st.Pos + V3(0, 0.6 * S, 0)
-			local reach = (tpos - st.Pos).Magnitude + 3.2
-			for i, g in st.Ghost do
-				local r1 = (i * 0.61803) % 1
-				local r2 = (i * 0.38197 + 0.27) % 1
-				local r3 = (i * 0.7549 + 0.11) % 1
-				local u = (now * (3.2 + r3 * 1.6) + r1) % 1
-				local dist = 1.6 + u * reach
-				local spread = 0.35 + 0.9 * u
-				local lx = (r1 * 2 - 1) * 2.9 * spread
-				local ly = (r2 * 2 - 0.55) * 1.9 * spread
-				local fistPos = origin + face * dist + rightF * lx + UP * ly
-				local len = 2.4 + r3 * 2.6
-				local fa = math.clamp(math.min(u, 1 - u) * 6, 0, 1)
-				local gt = 1 - (0.15 + 0.55 * fa) * st.GA
-				g.Fist.CFrame = CFrame.lookAt(fistPos, fistPos + face)
-				g.Arm.Size = V3(0.34 * S, 0.34 * S, len)
-				g.Arm.CFrame = CFrame.lookAt(fistPos - face * (len / 2 + 0.45 * S), fistPos - face * (len + 1))
-				g.Arm.Transparency = math.min(1, gt + 0.25)
-				g.Fist.Transparency = gt
+			for _, g in st.Ghost do
+				local h = hist[g.Key]
+				g.P.CFrame = h[math.min(g.Delay + 1, #h)]
+				g.P.Transparency = 1 - (0.6 - 0.08 * g.Delay) * st.GA
 			end
 		elseif not st.GhostParked then
 			st.GhostParked = true
 			for _, g in st.Ghost do
-				g.Arm.CFrame = CF(0, -500, 0)
-				g.Fist.CFrame = CF(0, -500, 0)
-				g.Arm.Transparency = 1
-				g.Fist.Transparency = 1
+				g.P.CFrame = CF(0, -500, 0)
+				g.P.Transparency = 1
 			end
 		end
 	end
