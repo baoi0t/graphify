@@ -238,8 +238,8 @@ local function destroyStand(char)
 		return
 	end
 	stands[char] = nil
-	for _, p in st.List do
-		p:Destroy()
+	if st.Model then
+		st.Model:Destroy()
 	end
 	for _, g in st.Ghost do
 		g.Arm:Destroy()
@@ -288,7 +288,7 @@ local function modelRoot(m)
 end
 
 -- Chọn mục tiêu (chỉ chủ local): lock-on ưu tiên, không thì gần tâm màn hình trong TargetRange
-local function pickTarget(char, root, st, now)
+local function pickTarget(char, root, st, now, rangeMul)
 	if not isLocal(char) then
 		return nil
 	end
@@ -300,12 +300,12 @@ local function pickTarget(char, root, st, now)
 		end
 	end
 	if now - st.PickAt < 0.1 then
-		return modelRoot(st.Target) and st.Target or nil
+		return modelRoot(st.Target)
 	end
 	st.PickAt = now
 	st.Target = nil
 	overlap.FilterDescendantsInstances = { char, vfxFolder() }
-	local range = ChronoConfig.Stand.TargetRange or 9
+	local range = (ChronoConfig.Stand.TargetRange or 9) * (rangeMul or 1)
 	local cam = Workspace.CurrentCamera
 	local camPos = cam and cam.CFrame.Position or root.Position
 	local look = cam and cam.CFrame.LookVector or root.CFrame.LookVector
@@ -326,6 +326,104 @@ local function pickTarget(char, root, st, now)
 	end
 	st.Target = best and best.Parent or nil
 	return best
+end
+
+-- Dựng rig R6 THẬT (Model + Humanoid + 6 Motor6D chuẩn R6), chỉ client, HRP anchored
+local function buildR6Stand(S, color)
+	local model = Instance.new("Model")
+	model.Name = "ChronoStand"
+	model:SetAttribute("IsStand", true)
+	local list = {}
+
+	local function mk(name, size)
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Size = size
+		p.Color = color
+		p.Material = Enum.Material.Neon
+		p.Anchored = false
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Massless = true
+		p.Transparency = 1
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.CFrame = CF(0, -500, 0)
+		p.Parent = model
+		return p
+	end
+
+	local hrp = mk("HumanoidRootPart", V3(2 * S, 2 * S, 1 * S))
+	hrp.Anchored = true
+	local torso = mk("Torso", V3(2 * S, 2 * S, 1 * S))
+	local head = mk("Head", V3(2 * S, 1 * S, 1 * S))
+	local armR = mk("Right Arm", V3(1 * S, 2 * S, 1 * S))
+	local armL = mk("Left Arm", V3(1 * S, 2 * S, 1 * S))
+	local legR = mk("Right Leg", V3(1 * S, 2 * S, 1 * S))
+	local legL = mk("Left Leg", V3(1 * S, 2 * S, 1 * S))
+	for _, p in { torso, head, armR, armL, legR, legL } do
+		table.insert(list, p)
+	end
+
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Head
+	mesh.Scale = V3(1.25, 1.25, 1.25)
+	mesh.Parent = head
+	local face = Instance.new("Decal")
+	face.Name = "face"
+	face.Texture = "rbxasset://textures/face.png"
+	face.Face = Enum.NormalId.Front
+	face.Transparency = 1
+	face.Parent = head
+
+	local function C(x, y, z, a, b, c, d, e, f, g, h, i)
+		return CFrame.new(x * S, y * S, z * S, a, b, c, d, e, f, g, h, i)
+	end
+	local J = {}
+	local function motor(name, p0, p1, c0, c1)
+		p1.CFrame = p0.CFrame * c0 * c1:Inverse()
+		local m = Instance.new("Motor6D")
+		m.Name = name
+		m.Part0, m.Part1 = p0, p1
+		m.C0, m.C1 = c0, c1
+		m.Parent = p0
+		J[name] = m
+	end
+	local rootC = C(0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+	motor("RootJoint", hrp, torso, rootC, rootC)
+	motor("Neck", torso, head, C(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0), C(0, -0.5, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0))
+	motor("Right Shoulder", torso, armR, C(1, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), C(-0.5, 0.5, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0))
+	motor("Left Shoulder", torso, armL, C(-1, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), C(0.5, 0.5, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0))
+	motor("Right Hip", torso, legR, C(1, -1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0), C(0.5, 1, 0, 0, 0, 1, 0, 1, 0, -1, 0, 0))
+	motor("Left Hip", torso, legL, C(-1, -1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0), C(-0.5, 1, 0, 0, 0, -1, 0, 1, 0, 1, 0, 0))
+
+	-- emblem vàng trên ngực (Weld vào Torso)
+	local chest = mk("Chest", V3(0.8 * S, 0.8 * S, 0.1 * S))
+	chest.Color = GOLD
+	chest.CFrame = torso.CFrame * CF(0, 0.35 * S, -0.55 * S)
+	local w = Instance.new("Weld")
+	w.Part0, w.Part1 = torso, chest
+	w.C0 = CF(0, 0.35 * S, -0.55 * S)
+	w.Parent = chest
+	table.insert(list, chest)
+
+	local hum = Instance.new("Humanoid")
+	hum.RigType = Enum.HumanoidRigType.R6
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	hum.RequiresNeck = false
+	hum.BreakJointsOnDeath = false
+	hum.PlatformStand = true
+	pcall(function()
+		hum.EvaluateStateMachine = false
+	end)
+	hum.Parent = model
+
+	model.PrimaryPart = hrp
+	model.Parent = vfxFolder()
+	return model, J, list, face, chest
 end
 
 local function ensureGhosts(st)
@@ -361,6 +459,7 @@ local function updateStands(dt)
 				for _, p in st.List do
 					p.Transparency = 1
 				end
+				st.FaceDecal.Transparency = 1
 				for _, g in st.Ghost do
 					g.Arm.Transparency = 1
 					g.Fist.Transparency = 1
@@ -373,10 +472,10 @@ local function updateStands(dt)
 		local barrage = now < st.BarrageUntil
 		local sincePunch = now - st.PunchAt
 		local attacking = barrage or sincePunch < 0.3
-		local troot = pickTarget(char, root, st, now)
+		local troot = pickTarget(char, root, st, now, if barrage then 1.8 else 1)
 		local rp = root.Position
 		local rlook = flat(root.CFrame.LookVector, V3(0, 0, -1))
-		local tpos = if troot then troot.Position else rp + rlook * 5
+		local tpos = if troot then troot.Position else rp + rlook * (if barrage then 8 else 5)
 		local d0 = flat(tpos - rp, rlook)
 		local pside = if st.Side == 2 then 1 else -1
 		local step = st.Step
@@ -394,6 +493,10 @@ local function updateStands(dt)
 			end
 			goalPos = tpos - f * dist + f:Cross(UP) * lateral + V3(0, if step == 4 and not barrage then 0.4 else 1.0, 0)
 			faceDir = f
+		elseif barrage then
+			-- Q không có mục tiêu: vẫn lao ra phía trước tầm đánh, không đứng tại chỗ
+			goalPos = rp + rlook * 3.4 + V3(0, 1.0, 0)
+			faceDir = rlook
 		else
 			local o = cfg.Offset
 			goalPos = rp + root.CFrame:VectorToWorldSpace(V3(o.X, o.Y + bob, o.Z))
@@ -418,14 +521,12 @@ local function updateStands(dt)
 		end
 		local up = base * CF(0, -0.9 * S, 0) * ANG(-lean, yaw, roll) * CF(0, 0.9 * S, 0)
 
-		-- thân + đầu + mặt
-		P.Torso.CFrame = up
-		P.Chest.CFrame = up * CF(0, 0.35 * S, -0.55 * S)
-		P.Head.CFrame = up * CF(0, 1.55 * S, 0)
-		P.EyeL.CFrame = P.Head.CFrame * CF(-0.25 * S, 0.1 * S, -0.62 * S)
-		P.EyeR.CFrame = P.Head.CFrame * CF(0.25 * S, 0.1 * S, -0.62 * S)
+		-- thân: HumanoidRootPart của rig R6 thật (RootJoint C0=C1 nên Torso trùng HRP)
+		local J = st.J
+		st.Model.HumanoidRootPart.CFrame = up
+		J.Neck.Transform = CFrame.identity
 
-		-- 2 tay kiểu R6: khối 1x2x1 xoay quanh VAI (θ>0 = vung ra trước)
+		-- 2 tay: Motor6D vai chuẩn R6 (th>0 = vung ra trước; tay trái đảo dấu)
 		for _, side in { -1, 1 } do
 			local k = if side < 0 then "L" else "R"
 			local th = rad(8) * sin(now * 2.4 + side)
@@ -441,11 +542,10 @@ local function updateStands(dt)
 					end
 				end
 			end
-			local sh = up * CF(side * 1.5 * S, 1.0 * S, 0)
-			P["Arm" .. k].CFrame = sh * ANG(0, -side * rad(6), 0) * ANG(th, 0, 0) * CF(0, -1.0 * S, 0)
+			J[if side < 0 then "Left Shoulder" else "Right Shoulder"].Transform = ANG(0, 0, side * th)
 		end
 
-		-- 2 chân kiểu R6: khối 1x2x1 xoay quanh HÔNG
+		-- 2 chân: Motor6D hông chuẩn R6
 		for _, side in { -1, 1 } do
 			local k = if side < 0 then "L" else "R"
 			local th = rad(6) * sin(now * 2.4 + side)
@@ -454,8 +554,7 @@ local function updateStands(dt)
 			elseif e > 0 then
 				th = if side == pside then rad(38) * e else -rad(30) * e
 			end
-			local hip = up * CF(side * 0.5 * S, -1.0 * S, 0)
-			P["Leg" .. k].CFrame = hip * ANG(th, 0, 0) * CF(0, -1.0 * S, 0)
+			J[if side < 0 then "Left Hip" else "Right Hip"].Transform = ANG(0, 0, side * th)
 		end
 
 		-- độ trong suốt
@@ -463,7 +562,8 @@ local function updateStands(dt)
 		for _, p in st.List do
 			p.Transparency = tr
 		end
-		P.Chest.Transparency = math.max(tr, 0.2)
+		st.Chest.Transparency = math.max(tr, 0.2)
+		st.FaceDecal.Transparency = tr
 
 		-- tay ma ORA ORA: chùm nắm đấm bay CÙNG 1 HƯỚNG (hướng đấm), so le cao/thấp/trái/phải,
 		-- mỗi nắm có vệt tốc độ kéo dài phía sau (như ảnh tham khảo)
@@ -517,25 +617,10 @@ local function getStand(char)
 	end
 	local S = ChronoConfig.Stand.Scale or 1.25
 	local c = ChronoConfig.Stand.Color
-	-- Đúng tỷ lệ R6: thân 2x2x1, đầu, tay/chân 1x2x1
-	local P = {
-		Torso = newStandPart(V3(2 * S, 2 * S, 1 * S), c),
-		Chest = newStandPart(V3(0.8 * S, 0.8 * S, 0.1 * S), GOLD),
-		Head = newStandPart(V3(1.2 * S, 1.1 * S, 1.2 * S), c),
-		EyeL = newStandPart(V3(0.26 * S, 0.12 * S, 0.06 * S), WHITE, 0.1),
-		EyeR = newStandPart(V3(0.26 * S, 0.12 * S, 0.06 * S), WHITE, 0.1),
-		ArmL = newStandPart(V3(1 * S, 2 * S, 1 * S), c),
-		ArmR = newStandPart(V3(1 * S, 2 * S, 1 * S), c),
-		LegL = newStandPart(V3(1 * S, 2 * S, 1 * S), c),
-		LegR = newStandPart(V3(1 * S, 2 * S, 1 * S), c),
-	}
-	local list = {}
-	for _, p in P do
-		table.insert(list, p)
-	end
+	local model, J, list, face, chest = buildR6Stand(S, c)
 	st = {
 		A = 0, GA = 0, PunchAt = 0, Side = 1, Step = 1, Heavy = false, BarrageUntil = 0,
-		PickAt = 0, P = P, List = list, Ghost = {},
+		PickAt = 0, Model = model, J = J, List = list, FaceDecal = face, Chest = chest, Ghost = {},
 	}
 	stands[char] = st
 	if not standConn then
