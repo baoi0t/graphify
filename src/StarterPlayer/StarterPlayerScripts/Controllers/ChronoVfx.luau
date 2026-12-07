@@ -120,6 +120,7 @@ end
 ----------------------------------------------------------------
 -- Hộ Thể (thực thể hộ vệ mờ phía sau lưng)
 ----------------------------------------------------------------
+--[==[ (STAND CŨ - đã thay bằng rig người bên dưới)
 local stands = {}
 local standConn = nil
 
@@ -208,6 +209,357 @@ local function getStand(char)
 	end
 	return st
 end
+]==]
+
+-- STAND MỚI: rig người đủ đầu/mặt/thân/tay 3 khúc/chân 3 khúc, ghim theo mục tiêu
+local LockOnController = require(controllersFolder:WaitForChild("LockOnController"))
+local stands = {}
+local standConn = nil
+local UP = V3(0, 1, 0)
+local sin, cos, abs = math.sin, math.cos, math.abs
+local overlap = OverlapParams.new()
+overlap.FilterType = Enum.RaycastFilterType.Exclude
+
+local function newStandPart(size, color, transp)
+	return part(size, CF(0, -500, 0), color, BLOCK, transp or 0.5)
+end
+
+local function flat(v, fallback)
+	local f = V3(v.X, 0, v.Z)
+	if f.Magnitude < 1e-3 then
+		return fallback
+	end
+	return f.Unit
+end
+
+local function destroyStand(char)
+	local st = stands[char]
+	if not st then
+		return
+	end
+	stands[char] = nil
+	for _, p in st.List do
+		p:Destroy()
+	end
+	for _, g in st.Ghost do
+		g.Arm:Destroy()
+		g.Fist:Destroy()
+	end
+end
+
+-- Đặt 1 khúc nối a→b
+local function seg(p, a, b, thick)
+	local v = b - a
+	local len = v.Magnitude
+	if len < 0.01 then
+		return
+	end
+	local u = v / len
+	local upv = if abs(u.Y) > 0.97 then V3(1, 0, 0) else UP
+	p.Size = V3(thick, thick, len)
+	p.CFrame = CFrame.lookAt((a + b) / 2, b, upv)
+end
+
+-- IK 2 khúc: trả về (khớp giữa, đầu mút đã kẹp tầm với)
+local function solveLimb(origin, goal, l1, l2, pole)
+	local d = goal - origin
+	local dist = math.clamp(d.Magnitude, 0.05, (l1 + l2) * 0.999)
+	local dir = d.Magnitude > 1e-3 and d.Unit or V3(0, -1, 0)
+	local a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist)
+	local h = math.sqrt(math.max(l1 * l1 - a * a, 0))
+	local side = pole - dir * pole:Dot(dir)
+	if side.Magnitude < 1e-3 then
+		side = V3(0, 0, 1) - dir * dir.Z
+	end
+	side = side.Unit
+	return origin + dir * a + side * h, origin + dir * dist
+end
+
+local function modelRoot(m)
+	if typeof(m) ~= "Instance" or not m.Parent then
+		return nil
+	end
+	local h = m:FindFirstChildOfClass("Humanoid")
+	local r = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+	if h and h.Health > 0 and r then
+		return r
+	end
+	return nil
+end
+
+-- Chọn mục tiêu (chỉ chủ local): lock-on ưu tiên, không thì gần tâm màn hình trong TargetRange
+local function pickTarget(char, root, st, now)
+	if not isLocal(char) then
+		return nil
+	end
+	local lock = LockOnController.GetTarget()
+	if lock then
+		local r = modelRoot(lock)
+		if r then
+			return r
+		end
+	end
+	if now - st.PickAt < 0.1 then
+		return modelRoot(st.Target) and st.Target or nil
+	end
+	st.PickAt = now
+	st.Target = nil
+	overlap.FilterDescendantsInstances = { char, vfxFolder() }
+	local range = ChronoConfig.Stand.TargetRange or 9
+	local cam = Workspace.CurrentCamera
+	local camPos = cam and cam.CFrame.Position or root.Position
+	local look = cam and cam.CFrame.LookVector or root.CFrame.LookVector
+	local best, bestScore = nil, -2
+	local seen = {}
+	for _, p in Workspace:GetPartBoundsInRadius(root.Position, range, overlap) do
+		local m = p:FindFirstAncestorOfClass("Model")
+		if m and not seen[m] then
+			seen[m] = true
+			local r = modelRoot(m)
+			if r and (r.Position - root.Position).Magnitude <= range + 2 then
+				local score = (r.Position - camPos).Unit:Dot(look)
+				if score > bestScore then
+					best, bestScore = r, score
+				end
+			end
+		end
+	end
+	st.Target = best and best.Parent or nil
+	return best
+end
+
+local function ensureGhosts(st)
+	if #st.Ghost > 0 then
+		return
+	end
+	local S = ChronoConfig.Stand.Scale or 1.25
+	for _ = 1, ChronoConfig.Stand.Ghosts or 28 do
+		table.insert(st.Ghost, {
+			Arm = newStandPart(V3(0.4, 0.4, 1), ChronoConfig.Stand.Color),
+			Fist = newStandPart(V3(0.7 * S, 0.7 * S, 0.7 * S), ChronoConfig.Stand.Color),
+		})
+	end
+end
+
+local function updateStands(dt)
+	local now = os.clock()
+	local cfg = ChronoConfig.Stand
+	local S = cfg.Scale or 1.25
+	for char, st in stands do
+		local root = charRoot(char)
+		if not char.Parent or not root or char:GetAttribute("ClassId") ~= "Chrono" then
+			destroyStand(char)
+			continue
+		end
+		local active = char:GetAttribute("ChDomain") == true or now - (char:GetAttribute("ChLastCombat") or 0) < cfg.IdleFade
+		st.A += ((if active then 1 else 0) - st.A) * math.min(1, dt * 7)
+		local P = st.P
+		if st.A < 0.02 and not active then
+			st.Pos = nil
+			if not st.Hid then
+				st.Hid = true
+				for _, p in st.List do
+					p.Transparency = 1
+				end
+				for _, g in st.Ghost do
+					g.Arm.Transparency = 1
+					g.Fist.Transparency = 1
+				end
+			end
+			continue
+		end
+		st.Hid = false
+
+		local barrage = now < st.BarrageUntil
+		local sincePunch = now - st.PunchAt
+		local attacking = barrage or sincePunch < 0.3
+		local troot = pickTarget(char, root, st, now)
+		local rp = root.Position
+		local rlook = flat(root.CFrame.LookVector, V3(0, 0, -1))
+		local tpos = if troot then troot.Position else rp + rlook * 5
+		local d0 = flat(tpos - rp, rlook)
+		local pside = if st.Side == 2 then 1 else -1
+		local step = st.Step
+		local pinned = troot ~= nil and (attacking or sincePunch < 0.55)
+		local bob = sin(now * 2.4) * 0.25
+
+		local goalPos, faceDir
+		if pinned then
+			local f = if step == 3 and not barrage then -d0 else d0
+			local dist, lateral = 2.3, -pside * 1.45
+			if barrage then
+				dist, lateral = 3.0, 0
+			elseif step == 4 then
+				dist = 2.1
+			end
+			goalPos = tpos - f * dist + f:Cross(UP) * lateral + V3(0, if step == 4 and not barrage then 0.4 else 1.0, 0)
+			faceDir = f
+		else
+			local o = cfg.Offset
+			goalPos = rp + root.CFrame:VectorToWorldSpace(V3(o.X, o.Y + bob, o.Z))
+			faceDir = if attacking then flat(tpos - goalPos, rlook) else rlook
+		end
+		if not st.Pos then
+			st.Pos, st.Face = goalPos, faceDir
+		end
+		st.Pos = st.Pos:Lerp(goalPos, 1 - math.exp(-dt * (if pinned then 24 else 9)))
+		st.Face = st.Face:Lerp(faceDir, 1 - math.exp(-dt * (if pinned then 20 else 8)))
+		local face = flat(st.Face, faceDir)
+		local base = CFrame.lookAt(st.Pos, st.Pos + face)
+
+		-- nhịp đấm
+		local e = 0
+		if not barrage and sincePunch < 0.24 then
+			e = sin(math.clamp(sincePunch / 0.24, 0, 1) * math.pi) * (if st.Heavy then 1.2 else 1)
+		end
+		local yaw, lean, roll = pside * e * rad(38), e * rad(12), 0
+		if barrage then
+			yaw, lean, roll = sin(now * 31) * rad(22), rad(10), sin(now * 43) * rad(7)
+		end
+		local up = base * CF(0, -0.9 * S, 0) * ANG(-lean, yaw, roll) * CF(0, 0.9 * S, 0)
+
+		-- thân + đầu + mặt
+		P.Torso.CFrame = up
+		P.Chest.CFrame = up * CF(0, 0.35 * S, -0.45 * S)
+		P.Head.CFrame = up * CF(0, 1.6 * S, -0.04 * S)
+		P.EyeL.CFrame = P.Head.CFrame * CF(-0.24 * S, 0.1 * S, -0.52 * S)
+		P.EyeR.CFrame = P.Head.CFrame * CF(0.24 * S, 0.1 * S, -0.52 * S)
+
+		-- 2 tay 3 khúc (vai→khuỷu→cổ tay→nắm đấm)
+		for _, side in { -1, 1 } do
+			local k = if side < 0 then "L" else "R"
+			local sh = up:PointToWorldSpace(V3(side * 1.2 * S, 0.75 * S, 0))
+			local goal = up:PointToWorldSpace(V3(side * 1.5 * S, -0.85 * S, -0.5 * S))
+			if barrage then
+				local ph = abs(sin(now * 26 + (if side < 0 then 0 else math.pi / 2)))
+				local hit = tpos + V3(sin(now * 13 + side * 2) * 0.9, cos(now * 17 + side) * 0.7, 0)
+				goal = sh:Lerp(hit, 0.35 + 0.65 * ph)
+			elseif sincePunch < 0.5 then
+				local guard = up:PointToWorldSpace(V3(side * 0.75 * S, 0.1 * S, -1.1 * S))
+				if side == pside and sincePunch < 0.24 then
+					local low = if step == 4 then up:PointToWorldSpace(V3(side * 0.9 * S, -1.5 * S, -0.5 * S)) else guard
+					local hit = if step == 4 then tpos + V3(0, 0.7, 0) else tpos + V3(0, 0.1, 0)
+					goal = low:Lerp(hit, math.min(e, 1))
+				else
+					goal = goal:Lerp(guard, 0.8)
+				end
+			end
+			local pole = up:VectorToWorldSpace(V3(side * 0.8, -0.6, 0.6))
+			local elbow, wrist = solveLimb(sh, goal, S, S, pole)
+			seg(P["ArmU" .. k], sh, elbow, 0.55 * S)
+			seg(P["ArmF" .. k], elbow, wrist, 0.5 * S)
+			local fd = wrist - elbow
+			fd = if fd.Magnitude > 1e-3 then fd.Unit else face
+			local fs = 0.75 * S
+			P["Fist" .. k].Size = V3(fs, fs, fs)
+			P["Fist" .. k].CFrame = CFrame.lookAt(wrist + fd * fs * 0.35, wrist + fd * 2, if abs(fd.Y) > 0.97 then V3(1, 0, 0) else UP)
+		end
+
+		-- 2 chân 3 khúc (hông→gối→mắt cá→bàn chân)
+		for _, side in { -1, 1 } do
+			local k = if side < 0 then "L" else "R"
+			local hip = base:PointToWorldSpace(V3(side * 0.5 * S, -1.0 * S, 0))
+			local rel = V3(side * 0.7 * S, -3.05 * S + sin(now * 2.4 + side) * 0.12 * S, 0)
+			if barrage then
+				if side == 1 then
+					rel = V3(0.6 * S, -1.9 * S, 1.4 * S)
+				end
+			elseif e > 0 then
+				if side == pside then
+					rel = V3(side * 0.7 * S, -3.05 * S + e * 0.15 * S, -e * 1.2 * S)
+				else
+					rel = V3(side * 0.7 * S, -3.05 * S + e * 0.7 * S, e * 1.1 * S)
+				end
+			end
+			local ankleGoal = base:PointToWorldSpace(rel)
+			local knee, ankle = solveLimb(hip, ankleGoal, 1.1 * S, 1.1 * S, base:VectorToWorldSpace(V3(0, 0.15, -1)))
+			seg(P["LegU" .. k], hip, knee, 0.7 * S)
+			seg(P["LegF" .. k], knee, ankle, 0.6 * S)
+			P["Foot" .. k].Size = V3(0.62 * S, 0.34 * S, 1.0 * S)
+			P["Foot" .. k].CFrame = CFrame.lookAt(ankle, ankle + face) * CF(0, -0.15 * S, -0.3 * S)
+		end
+
+		-- độ trong suốt
+		local tr = 1 - st.A * 0.55
+		for _, p in st.List do
+			p.Transparency = tr
+		end
+		P.Chest.Transparency = math.max(tr, 0.2)
+
+		-- tay ma ORA ORA: chỏm cầu quanh mục tiêu
+		st.GA += ((if barrage then 1 else 0) - st.GA) * math.min(1, dt * 12)
+		if st.GA > 0.03 then
+			ensureGhosts(st)
+			st.GhostParked = false
+			local n = #st.Ghost
+			local rightF = face:Cross(UP)
+			local gt = 1 - 0.5 * st.GA
+			for i, g in st.Ghost do
+				local t = (i - 0.5) / n
+				local z = 0.7 - t * 0.9
+				local sp = math.sqrt(math.max(1 - z * z, 0))
+				local az = i * 2.39996
+				local dirw = rightF * (sp * cos(az)) + UP * (sp * sin(az)) - face * z
+				local pulse = 0.5 + 0.5 * sin(now * 30 + i * 1.9)
+				local dist = 2.9 - pulse * 1.3
+				local fistPos = tpos + dirw * dist
+				seg(g.Arm, tpos + dirw * (dist + 1.7), fistPos, 0.42)
+				g.Fist.CFrame = CFrame.lookAt(fistPos, tpos, if abs(dirw.Y) > 0.97 then V3(1, 0, 0) else UP)
+				g.Arm.Transparency = gt
+				g.Fist.Transparency = gt
+			end
+		elseif not st.GhostParked then
+			st.GhostParked = true
+			for _, g in st.Ghost do
+				g.Arm.CFrame = CF(0, -500, 0)
+				g.Fist.CFrame = CF(0, -500, 0)
+				g.Arm.Transparency = 1
+				g.Fist.Transparency = 1
+			end
+		end
+	end
+	if next(stands) == nil and standConn then
+		standConn:Disconnect()
+		standConn = nil
+	end
+end
+
+local function getStand(char)
+	local st = stands[char]
+	if st then
+		return st
+	end
+	local S = ChronoConfig.Stand.Scale or 1.25
+	local c = ChronoConfig.Stand.Color
+	local P = {
+		Torso = newStandPart(V3(1.7 * S, 2.0 * S, 0.85 * S), c),
+		Chest = newStandPart(V3(0.7 * S, 0.7 * S, 0.1 * S), GOLD),
+		Head = newStandPart(V3(1.0 * S, 1.1 * S, 1.0 * S), c),
+		EyeL = newStandPart(V3(0.24 * S, 0.12 * S, 0.06 * S), WHITE, 0.1),
+		EyeR = newStandPart(V3(0.24 * S, 0.12 * S, 0.06 * S), WHITE, 0.1),
+	}
+	for _, k in { "L", "R" } do
+		P["ArmU" .. k] = newStandPart(V3(0.5, 0.5, 1), c)
+		P["ArmF" .. k] = newStandPart(V3(0.5, 0.5, 1), c)
+		P["Fist" .. k] = newStandPart(V3(0.7, 0.7, 0.7), GOLD)
+		P["LegU" .. k] = newStandPart(V3(0.5, 0.5, 1), c)
+		P["LegF" .. k] = newStandPart(V3(0.5, 0.5, 1), c)
+		P["Foot" .. k] = newStandPart(V3(0.5, 0.3, 1), c)
+	end
+	local list = {}
+	for _, p in P do
+		table.insert(list, p)
+	end
+	st = {
+		A = 0, GA = 0, PunchAt = 0, Side = 1, Step = 1, Heavy = false, BarrageUntil = 0,
+		PickAt = 0, P = P, List = list, Ghost = {},
+	}
+	stands[char] = st
+	if not standConn then
+		standConn = RunService.RenderStepped:Connect(updateStands)
+	end
+	return st
+end
 
 ----------------------------------------------------------------
 -- Đấm liên hoàn (M1)
@@ -224,6 +576,7 @@ function ChronoVfx.Punch(data)
 	local st = getStand(char)
 	st.PunchAt = os.clock()
 	st.Side = if step % 2 == 1 then 2 else 1
+	st.Step = step
 	st.Heavy = heavy
 	local cf = root.CFrame
 	local tip = cf.Position + cf.LookVector * 4.2 + V3(0, 0.8, 0)
