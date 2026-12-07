@@ -13,6 +13,8 @@
 - Console lần playtest gần nhất sạch (chỉ cảnh báo asset không quyền đã biết)
 
 ## In Progress
+- (12-07 chat 49b) USER YÊU CẦU CHỈNH Q Brawler (tham chiếu Jinichi Zenin): nắm đấm = 1.5x đầu (fistScale 0.8, Empowered 1.2), xuất phát sau lưng 25cm (z=+1.4 stud) đấm ra trước 1.5m (5.4 stud), 6 cú tản quanh thân (fistSlots), layer1 trắng+Highlight viền đen, layer2-3 ảo ảnh cam mờ, giữ 0.12s mới mờ. XONG CODE + playtest: console SẠCH, 14 model, khối nắm 1.92 stud, 4 Highlight. Studio id fd8e3c66-774e-401b-a2ff-aa93ab80bae5 (đang Play). CHƯA xem mắt: user bấm Q, chỉnh fistScale/fistSlots/độ mờ nếu cần.
+- (12-07 chat 49) XONG CODE + playtest: Q Brawler = DƯ ẢNH NẮM ĐẤM KHỔNG LỒ kiểu stand (VfxController SkillVfx Q: spawnGiantFist/spawnQFists, fistScale=4 thường / 8 khi Empowered F, 3 lớp ảo ảnh trễ 0.04s, 6 cú luân phiên trái/phải, Model 'BrawlerGiantFist' Neon welded vào root, chỉ client). Bấm Q thật: 14 model sinh ra, console SẠCH. Studio id fd8e3c66-774e-401b-a2ff-aa93ab80bae5 (đang Play). CHƯA xem mắt: user bấm Q xem kích thước/độ mờ, chỉnh fistScale, startT, goal trong spawnGiantFist.
 - Chưa xem bằng mắt: tia đạn súng trái, khăn vật lý, chạy/ngồi/bò/nhảy/rơi, VFX Guard, VFX/anim Omni+Chrono, cung thể lực, ảo ảnh Q Chrono (GHOST_REACH)
 - Rủi ro: lock-on Lerp root.CFrame mỗi frame có thể chọi skill/Dash xoay riêng; strafe anim khi chạy ngang lúc lock; skill server đặt WalkSpeed tạm xung đột Crouching (đã hook BaseWalkSpeed)
 

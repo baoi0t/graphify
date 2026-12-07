@@ -307,6 +307,100 @@ function VfxController.HandleEffect(data: any): ()
 		if skillKey == "Q" then
 			AnimationController.PlayAction(character, "Q", 0.78)
 			local qk = if data.Empowered then 7 else 1
+			-- Dư ảnh nắm đấm KHỔNG LỒ (kiểu stand nhưng to hơn hẳn), chỉ hiệu ứng client
+			local fistScale = if data.Empowered then 1.2 else 0.8 -- nắm đấm ≈ 1.5 lần đầu (R6 đầu ≈ 1.25 stud)
+			-- 6 vị trí tản quanh thân (stud) để nhìn rõ từng cú đấm
+			local fistSlots = {
+				{x = 1.6, y = 0.8}, {x = -1.6, y = 0.1}, {x = 0.5, y = 1.7},
+				{x = -2.4, y = 1.4}, {x = 2.5, y = -0.3}, {x = -0.6, y = -0.7},
+			}
+			local function spawnGiantFist(sideSign: number, layer: number, sl: any)
+				local root = character:FindFirstChild("HumanoidRootPart")
+				if not root or not root:IsA("BasePart") then
+					return
+				end
+				local s = fistScale
+				local startT = ({0.08, 0.5, 0.72})[layer]
+				-- bắt đầu sau lưng ~25cm (z=+1.4 stud), đấm ra trước 1.5m (~5.4 stud)
+				local base = root.CFrame * CFrame.new(sl.x, sl.y, 1.4)
+				local goal = root.CFrame * CFrame.new(sl.x, sl.y, 1.4 - 5.4)
+				local holder = Instance.new("Model")
+				holder.Name = "BrawlerGiantFist"
+				local anchor = Instance.new("Part")
+				anchor.Name = "FistRoot"
+				anchor.Size = Vector3.new(0.2, 0.2, 0.2)
+				anchor.Transparency = 1
+				anchor.Anchored = true
+				anchor.CanCollide = false
+				anchor.CanQuery = false
+				anchor.CanTouch = false
+				anchor.CFrame = base
+				anchor.Parent = holder
+				-- {kích thước, vị trí cục bộ, màu}: thân nắm đấm, 4 ngón, ngón cái, cổ tay, cẳng tay
+				local gold = Color3.fromRGB(255, 170, 55)
+				local hot = Color3.fromRGB(255, 95, 35)
+				local specs = {
+					{Vector3.new(2.4, 2.0, 2.2), Vector3.new(0, 0, 0), gold},
+					{Vector3.new(0.55, 0.95, 0.9), Vector3.new(-0.9, 0.15, -1.4), hot},
+					{Vector3.new(0.55, 0.95, 0.9), Vector3.new(-0.3, 0.15, -1.4), hot},
+					{Vector3.new(0.55, 0.95, 0.9), Vector3.new(0.3, 0.15, -1.4), hot},
+					{Vector3.new(0.55, 0.95, 0.9), Vector3.new(0.9, 0.15, -1.4), hot},
+					{Vector3.new(0.7, 0.7, 1.5), Vector3.new(-sideSign * 1.35, 0.55, -0.4), gold},
+					{Vector3.new(1.7, 1.5, 1.2), Vector3.new(0, 0, 1.5), hot},
+					{Vector3.new(1.9, 1.8, 3.2), Vector3.new(0, 0, 3.2), gold},
+				}
+				local parts = {}
+				for _, sp in specs do
+					local p = Instance.new("Part")
+					p.Size = sp[1] * s
+					p.Color = if layer == 1 then (if sp[3] == hot then Color3.fromRGB(255, 228, 205) else Color3.fromRGB(255, 252, 245)) else sp[3]
+					p.Material = if layer == 1 then Enum.Material.SmoothPlastic else Enum.Material.Neon
+					p.Transparency = startT
+					p.CanCollide = false
+					p.CanQuery = false
+					p.CanTouch = false
+					p.Massless = true
+					p.CastShadow = false
+					p.CFrame = base * CFrame.new(sp[2] * s)
+					p.Parent = holder
+					local w = Instance.new("WeldConstraint")
+					w.Part0 = anchor
+					w.Part1 = p
+					w.Parent = p
+					table.insert(parts, p)
+				end
+				if layer == 1 then
+					local hl = Instance.new("Highlight")
+					hl.FillTransparency = 1
+					hl.OutlineColor = Color3.fromRGB(20, 15, 15)
+					hl.OutlineTransparency = 0
+					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					hl.Adornee = holder
+					hl.Parent = holder
+					TweenService:Create(hl, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.22), {OutlineTransparency = 1}):Play()
+				end
+				holder.Parent = workspace
+				TweenService:Create(anchor, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {CFrame = goal}):Play()
+				for _, p in parts do
+					TweenService:Create(p, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.22), {Transparency = 1}):Play()
+				end
+				Debris:AddItem(holder, 0.6)
+			end
+			local function spawnQFists(i: number)
+				local side = if i % 2 == 1 then 1 else -1
+				local sl = fistSlots[i] or fistSlots[1]
+				spawnGiantFist(side, 1, sl)
+				task.delay(0.04, function()
+					if character.Parent then
+						spawnGiantFist(side, 2, sl)
+					end
+				end)
+				task.delay(0.08, function()
+					if character.Parent then
+						spawnGiantFist(side, 3, sl)
+					end
+				end)
+			end
 			if isLocal then
 				CameraController.TriggerSkillCamera("Q")
 			end
@@ -317,6 +411,7 @@ function VfxController.HandleEffect(data: any): ()
 					end
 					local root = character:FindFirstChild("HumanoidRootPart")
 					if root and root:IsA("BasePart") then
+						spawnQFists(i)
 						local punchPos = root.CFrame * CFrame.new(math.random(-12, 12) / 10 * qk, math.random(-5, 8) / 10 * qk, -3.5 - (qk - 1) * 2.5)
 						local orb = createEffectPart(Vector3.new(1.3, 1.3, 2.8) * qk, punchPos, Color3.fromRGB(255, 130, 40), Enum.PartType.Ball, 0.2)
 						TweenService:Create(orb, TweenInfo.new(0.16), {
