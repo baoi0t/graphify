@@ -125,7 +125,7 @@ local function setTarget(model: Model?): ()
 	end
 end
 
-local function gatherCandidates(): { Candidate }
+local function gatherCandidates(relaxed: boolean?): { Candidate }
 	local out: { Candidate } = {}
 	local camera = Workspace.CurrentCamera
 	local char = localPlayer.Character
@@ -154,10 +154,15 @@ local function gatherCandidates(): { Candidate }
 				local root = getRoot(model) :: BasePart
 				local aimPos = root.Position + AIM_HEIGHT
 				local sp, onScreen = camera:WorldToViewportPoint(aimPos)
-				if onScreen and sp.Z > 0 and hasLineOfSight(model) then
+				-- relaxed: không cần nằm trong màn hình/thấy thẳng, chọn theo khoảng cách gần nhất
+				local visible = (onScreen and sp.Z > 0 and hasLineOfSight(model))
+				if visible or relaxed then
 					local screen = Vector2.new(sp.X, sp.Y)
 					local dist = (root.Position - myRoot.Position).Magnitude
 					local score = (screen - center).Magnitude / viewport.Y + dist * 0.004
+					if not visible then
+						score = 100 + dist
+					end
 					table.insert(out, { model = model, screen = screen, score = score })
 				end
 			end
@@ -172,6 +177,10 @@ end
 
 local function acquire(): ()
 	local list = gatherCandidates()
+	if #list == 0 then
+		-- Không có ai trong khung hình → khóa mục tiêu gần nhất (camera tự xoay tới)
+		list = gatherCandidates(true)
+	end
 	if #list > 0 then
 		setTarget(list[1].model)
 	end
@@ -277,7 +286,12 @@ function LockOnController.Init(): ()
 		end
 		local root = getRoot(target)
 		if not isValid(target) or not root then
+			-- Mục tiêu chết/biến mất: tự chuyển sang mục tiêu gần nhất (kiểu Souls), không có thì nhả khóa
 			setTarget(nil)
+			local nextList = gatherCandidates(true)
+			if #nextList > 0 then
+				setTarget(nextList[1].model)
+			end
 			return
 		end
 		if (root.Position - myRoot.Position).Magnitude > BREAK_RANGE then
