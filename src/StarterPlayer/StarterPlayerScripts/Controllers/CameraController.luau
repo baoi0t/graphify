@@ -12,8 +12,8 @@ local CameraController = {}
 local localPlayer = Players.LocalPlayer
 local yaw = 0
 local pitch = math.rad(-14)
-local distance = 10.5
-local targetDistance = 10.5
+local distance = 13
+local targetDistance = 13
 
 local baseFov = 70
 local fovSpringOffset = 0
@@ -45,9 +45,9 @@ local cursorStateCallback: ((boolean) -> ())? = nil
 local SENSITIVITY = 0.0042
 local MIN_PITCH = math.rad(-58)
 local MAX_PITCH = math.rad(42)
-local MIN_DIST = 6.5
-local MAX_DIST = 16.0
-local SHOULDER_OFFSET = Vector3.new(1.75, 1.85, 0)
+local MIN_DIST = 8.0
+local MAX_DIST = 20.0
+local SHOULDER_OFFSET = Vector3.new(2.0, 1.85, 0)
 
 local function applyMouseLock(): ()
 	if isCursorLocked then
@@ -361,8 +361,8 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 			smoothedPivotPos = desiredPivot
 		else
 			local curPivot = smoothedPivotPos :: Vector3
-			local hAlpha = 1 - math.exp(-20 * dt)
-			local vAlpha = 1 - math.exp(-13 * dt)
+			local hAlpha = 1 - math.exp(-6 * dt) -- mềm kiểu Elden Ring: camera trễ nhẹ phía sau nhân vật
+			local vAlpha = 1 - math.exp(-4.5 * dt)
 			smoothedPivotPos = Vector3.new(
 				curPivot.X + (desiredPivot.X - curPivot.X) * hAlpha,
 				curPivot.Y + (desiredPivot.Y - curPivot.Y) * vAlpha,
@@ -388,7 +388,7 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 			local elevation = math.atan2(toTarget.Y, math.max(horiz, 0.1))
 			local wantPitch = math.clamp(elevation * 0.5 - math.rad(10), MIN_PITCH, MAX_PITCH)
 			pitch += (wantPitch - pitch) * (1 - math.exp(-10 * dt))
-			lockWantDist = math.clamp(9 + horiz * 0.22, MIN_DIST, MAX_DIST)
+			lockWantDist = math.clamp(11.5 + horiz * 0.22, MIN_DIST, MAX_DIST)
 
 			-- Nhân vật luôn quay mặt về mục tiêu
 			if humanoid.Health > 0 and not humanoid.Sit then
@@ -439,7 +439,7 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 		currentStrafeRoll += (targetStrafeRoll - currentStrafeRoll) * (1 - math.exp(-10 * dt))
 
 		distance += ((lockWantDist or targetDistance) - distance) * (1 - math.exp(-12 * dt))
-		local effectiveDist = math.clamp(distance + distSpringOffset, 4.5, 19.0)
+		local effectiveDist = math.clamp(distance + distSpringOffset, 5.5, 23.0)
 
 		local worldShoulder = (smoothedPivotPos :: Vector3)
 			+ rotCF:VectorToWorldSpace(Vector3.new(SHOULDER_OFFSET.X, SHOULDER_OFFSET.Y * 0.45, 0) + bobOffset + breathOffset + posSpringOffset)

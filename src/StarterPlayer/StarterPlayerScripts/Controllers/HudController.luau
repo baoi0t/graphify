@@ -385,7 +385,7 @@ function HudController.SetCursorLocked(locked: boolean): ()
 		cursorHintLabel.TextColor3 = if locked then Color3.fromRGB(160, 235, 190) else Color3.fromRGB(255, 205, 110)
 	end
 	if crosshairContainer then
-		crosshairContainer.Visible = locked
+		crosshairContainer.Visible = false -- đã bỏ crosshair
 	end
 end
 
