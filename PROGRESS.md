@@ -14,12 +14,13 @@
 - Camera kiểu Elden Ring (distance 13, shoulder 2.0); AutoAimController (M1/Q/E/R/F tự quay về mục tiêu; Gunslinger dùng GetAimPoint)
 
 ## In Progress
-- (12-08 chat 53) XONG CODE, CHƯA playtest/console/xem mắt: HOÀN THIỆN NÚT O (Controllers.LockOnController): (1) acquire fallback — không ai trong khung/LOS thì khóa mục tiêu GẦN NHẤT trong 60 studs (gatherCandidates(relaxed)); (2) mục tiêu chết/biến mất → tự chuyển sang mục tiêu gần nhất (kiểu Souls), không có thì nhả. VIỆC TIẾP: start_play, đứng quay lưng dummy bấm O (phải khóa gần nhất), đánh chết dummy xem có nhảy sang dummy kế, kiểm console.
+- (12-08 chat 54) User báo phím O không hoạt động → ĐỔI phím khóa mục tiêu từ O sang Y (LockOnController dòng ~257; O trùng zoom mặc định Roblox). CHƯA playtest phím Y.
+- (12-08 chat 53) XONG CODE, CHƯA playtest/console/xem mắt: HOÀN THIỆN LOCK-ON (Controllers.LockOnController): (1) acquire fallback — không ai trong khung/LOS thì khóa mục tiêu GẦN NHẤT trong 60 studs (gatherCandidates(relaxed)); (2) mục tiêu chết/biến mất → tự chuyển sang mục tiêu gần nhất (kiểu Souls), không có thì nhả. VIỆC TIẾP: start_play, đứng quay lưng dummy bấm O (phải khóa gần nhất), đánh chết dummy xem có nhảy sang dummy kế, kiểm console.
 - Chưa xem mắt: AutoAim Gunslinger M1 (12-08 chat 52), AutoAim M1/Q/E/R/F (chat 51), camera Elden Ring, Q Brawler, CityScale, Chrono Q ghost, boss, tia đạn súng trái, khăn, chạy/ngồi/bò, VFX Guard, cung thể lực
 - Rủi ro: lock-on Lerp root.CFrame mỗi frame (CameraController ~dòng 398) có thể chọi skill/Dash xoay riêng; strafe anim khi chạy ngang lúc lock; skill server đặt WalkSpeed tạm xung đột Crouching
 
 ## Next Step
-- Playtest nút O (xem In Progress chat 53) + kiểm console; nếu Dash/skill bị chọi xoay thì tạm dừng Lerp root trong CameraController khi đang Dash/skill
+- Playtest phím Y lock-on (xem In Progress chat 53/54) + kiểm console; nếu Dash/skill bị chọi xoay thì tạm dừng Lerp root trong CameraController khi đang Dash/skill
 - Playtest AutoAim Gunslinger (đứng lệch dummy bấm M1 xem đạn bay về dummy)
 - Hỏi user gửi lại video Saitama để làm lại anim Brawler (M1 x4, Q/E/R/F ở AnimationController/PlayAction): xoắn thân 50-70°, về thế thủ nhanh ~0.25s, cú cuối là đá, Q xoắn trái-phải
 - Sao lưu (user): File->Download a Copy game.rbxl vào Desktop\Roblox-Git, nhắn 'Đã lưu' để chạy sync.bat
@@ -29,7 +30,7 @@
 - Game "Anime Action RPG" v0.2.0; Luau, comment/log tiếng Việt (Omni*/Select* là --!nonstrict)
 - Trang bị: ItemConfig (tối đa 4); BagConfig vật phẩm phụ
 - Remote ở ReplicatedStorage.Remote: ShopSync, ShopAction {Buy/Sell/UseItem/RequestSync}; CombatAction {M1/Dash/Guard/Skill/Transform/SelectCharacter/JudgeAim}; CombatEffect (server→client). Dummy: Workspace.World.Dummies (TrainingDummy_Normal -7,3,-20; _Heavy 7,3.7,-20), spawn (0,0.5,0)
-- Phím: B/G shop, I túi, M chọn nhân vật, T bánh xe alien, 1-0 biến hình, X về người, Q/E/R/F, Chuột phải=Guard, O khóa mục tiêu (wheel đổi), Shift nhấp=lướt/giữ=chạy, C ngồi, Z bò
+- Phím: B/G shop, I túi, M chọn nhân vật, T bánh xe alien, 1-0 biến hình, X về người, Q/E/R/F, Chuột phải=Guard, Y khóa mục tiêu (wheel đổi; đã đổi từ O), Shift nhấp=lướt/giữ=chạy, C ngồi, Z bò
 - Test: Client execute_luau fire CombatAction {Action="SelectCharacter",ClassId="X"}, chờ ~5s sau start_play; user_keyboard_input/user_mouse_input cho phím/wheel. BẪY: require() trong execute_luau tạo BẢN MODULE RIÊNG → test bằng input thật hoặc đo thuộc tính thật
 - Sửa script bằng multi_edit (không .Source khi script đang mở); Studio kẹt Play → start_stop_play(false) trước khi sửa
 - script_grep trần 50 kết quả, không dùng '(' trong query; không WaitForChild vô hạn trong test

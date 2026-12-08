@@ -254,7 +254,7 @@ function LockOnController.Init(): ()
 		if gameProcessed then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.O or input.KeyCode == Enum.KeyCode.ButtonR3 then
+		if input.KeyCode == Enum.KeyCode.Y or input.KeyCode == Enum.KeyCode.ButtonR3 then
 			LockOnController.Toggle()
 		end
 	end)
