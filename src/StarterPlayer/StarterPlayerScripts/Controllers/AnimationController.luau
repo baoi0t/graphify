@@ -604,12 +604,38 @@ local GUN_YAW_LEFT = math.rad(45)
 local GUN_YAW_RIGHT = math.rad(100)
 
 -- Hướng thế giới từ vai súng tới điểm crosshair (local: raycast camera; người khác: attr GsAimDir do server đặt)
+local autoAimModule: any = nil
+local function getAutoAimPoint(): Vector3?
+	if autoAimModule == nil then
+		local m = script.Parent:FindFirstChild("AutoAimController")
+		if m and m:IsA("ModuleScript") then
+			local ok, res = pcall(require, m)
+			autoAimModule = if ok then res else false
+		else
+			autoAimModule = false
+		end
+	end
+	if autoAimModule and autoAimModule.GetAimPoint then
+		return autoAimModule.GetAimPoint()
+	end
+	return nil
+end
+
 local function gunAimDir(model: Model, hand: string?): Vector3?
 	if model == Players.LocalPlayer.Character then
 		local cam = Workspace.CurrentCamera
 		local torso = model:FindFirstChild("Torso")
 		if not cam or not torso or not torso:IsA("BasePart") then
 			return nil
+		end
+		-- Tự ngắm: gióng tay súng về mục tiêu thay vì crosshair camera
+		local autoPt = getAutoAimPoint()
+		if autoPt then
+			local sh = torso.CFrame:PointToWorldSpace(Vector3.new(if hand == "L" then -1.5 else 1.5, 0.5, 0))
+			local ad = autoPt - sh
+			if ad.Magnitude > 2 then
+				return ad.Unit
+			end
 		end
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude

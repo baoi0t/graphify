@@ -26,6 +26,9 @@ local CONFIG = {
 local hitLog: { [Model]: { number } } = {}
 local lastPick: Model? = nil
 local lastPickAt = 0
+local activeModel: Model? = nil -- mục tiêu của lần Resolve gần nhất (để tay súng gióng theo)
+local activeAt = 0
+local ACTIVE_TTL = 1.2
 
 local function getRoot(model: Model): BasePart?
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -144,17 +147,36 @@ function AutoAimController.Resolve(fallbackDir: Vector3): Vector3
 	end
 	local target = AutoAimController.PickTarget()
 	if not target then
+		activeModel = nil
 		return fallbackDir
 	end
 	local root = getRoot(target)
 	if not root then
+		activeModel = nil
 		return fallbackDir
 	end
+	activeModel = target
+	activeAt = os.clock()
 	local delta = (root.Position + CONFIG.AimHeight) - myRoot.Position
 	if delta.Magnitude < 0.5 then
 		return fallbackDir
 	end
 	return delta.Unit
+end
+
+-- Điểm ngắm thế giới của mục tiêu tự ngắm vừa chọn (nil nếu không có / hết hạn / đang khóa O)
+function AutoAimController.GetAimPoint(): Vector3?
+	if not CONFIG.Enabled or LockOnController.GetTarget() ~= nil then
+		return nil
+	end
+	if not activeModel or os.clock() - activeAt > ACTIVE_TTL or not isAlive(activeModel) then
+		return nil
+	end
+	local root = getRoot(activeModel)
+	if not root then
+		return nil
+	end
+	return root.Position + CONFIG.AimHeight
 end
 
 -- Có mục tiêu tự ngắm đang hiệu lực không (để các hệ khác biết mà không dùng hướng camera)
