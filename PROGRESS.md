@@ -14,6 +14,7 @@
 - Camera kiểu Elden Ring (distance 13, shoulder 2.0); AutoAimController (M1/Q/E/R/F tự quay về mục tiêu)
 
 ## In Progress
+- (12-08 chat 58) Smoke-test Gunslinger (Shift lướt + Q/E/R/F) bằng start_play: console KHÔNG có lỗi cú pháp/runtime từ VfxController/AnimationController/CombatService (chỉ cảnh báo asset cũ). Chưa xem mắt chất lượng anim/VFX.
 - (12-08 chat 57) User yêu cầu: (a) Flash NGẮN lại → Speed 250, Duration 0.06 (~15 stud), dư ảnh ngắn hơn; (b) Roll Gunslinger lộn 'thật' hơn → anim 3 pha (ngồi nén / lộn co người / tiếp đất ngồi rồi đứng) + server quay thân theo hướng lướt; (c) VFX NHIỀU LỚP cho mọi chiêu: helper spawnLayeredSkillBurst trong VfxController hook ở đầu HandleEffect cho Type=SkillVfx (lõi sáng, vòng đất, vòng đứng, cột sáng, tia lửa, vòng trễ; màu theo ClassId). ĐÃ VIẾT XONG code (CombatService Flash 250x0.06 + lookAt hướng lướt; AnimationController DashRoll 3 pha; VfxController spawnLayeredSkillBurst + flash 5 dư ảnh + lõi trắng 2 đầu). CHƯA playtest/kiểm console (lỗi cú pháp?).
 - (12-08 chat 56) Shift Dash theo bản chất nhân vật. Brawler/mặc định = SLIDE (đạp chân rồi giữ tư thế lao như ảnh user: thân chúi ~62°, 1 tay sau 1 tay trước), Gunslinger = ROLL (lộn 1 vòng 360° kiểu Souls, 0.55s, Speed 36), Phantom+Chrono = FLASH (Speed ~420, Duration 0.07 ≈ 3 frame + 8 ảo ảnh dọc đường + vệt neon). Omni giữ nguyên (OmniVfx.Dash).
   ĐÃ VIẾT XONG CODE cả 3 chỗ (chat 56): (1) CombatService.handleDash chọn dashStyle + cfg riêng, gửi Style/Distance/Duration, applyVelocityImpulse có tham số maxForce; (2) AnimationController pose "Dash"(slide)/"DashRoll"/"DashFlash"; (3) VfxController nhánh DashVfx theo Style + spawnFlashAfterimages. CHƯA PLAYTEST (có thể cần chỉnh góc khớp/khoảng cách Flash).
@@ -22,6 +23,7 @@
 - Rủi ro: lock-on Lerp root.CFrame mỗi frame (CameraController ~dòng 398) → Roll lộn không theo hướng đi khi đang khóa; Flash tốc độ cao có thể xuyên tường mỏng
 
 ## Next Step
+- (chat 59) Test Phantom/Chrono Shift đo khoảng cách ~15 stud (execute_luau đo vị trí trước/sau), Brawler Shift slide; rồi tới Y lock-on
 - Playtest chat 57: Gunslinger Shift (lộn có ngồi nén/tiếp đất đẹp chưa), Phantom/Chrono Shift (ngắn ~15 stud), Q/E/R/F mỗi class (VFX nhiều lớp có quá rối/lag không; chỉnh k, số lớp); kiểm console lỗi VfxController/AnimationController
 - Playtest Dash từng class (code đã xong, chưa chạy thử): Brawler Shift (slide), Gunslinger Shift (lộn đúng 1 vòng), Phantom/Chrono Shift (flash + dư ảnh); kiểm console
 - Playtest phím Y lock-on (đi ngang A/D, lùi S, M1) + AutoAim Gunslinger
