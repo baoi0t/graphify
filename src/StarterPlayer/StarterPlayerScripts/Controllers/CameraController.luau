@@ -390,10 +390,17 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 			pitch += (wantPitch - pitch) * (1 - math.exp(-10 * dt))
 			lockWantDist = math.clamp(11.5 + horiz * 0.22, MIN_DIST, MAX_DIST)
 
-			-- Nhân vật luôn quay mặt về mục tiêu
+			-- Nhân vật luôn quay mặt về mục tiêu (không quay theo hướng di chuyển khi đang khóa)
 			if humanoid.Health > 0 and not humanoid.Sit then
+				humanoid.AutoRotate = false
+				root.AssemblyAngularVelocity = Vector3.zero
 				local d = Vector3.new(lockPos.X - root.Position.X, 0, lockPos.Z - root.Position.Z)
-				if d.Magnitude > 0.5 then
+				-- Đang di chuyển: thân quay theo hướng đi (camera vẫn khóa mục tiêu); đứng yên: quay mặt về mục tiêu
+				local md = humanoid.MoveDirection
+				if md.Magnitude > 0.1 then
+					d = Vector3.new(md.X, 0, md.Z)
+				end
+				if d.Magnitude > 0.1 then
 					local faceCF = CFrame.lookAt(root.Position, root.Position + d)
 					root.CFrame = root.CFrame:Lerp(faceCF, 1 - math.exp(-18 * dt))
 				end
@@ -492,6 +499,9 @@ function CameraController.Init(onTargetHoverChanged: ((boolean) -> ())?, onCurso
 		-- Luôn bật AutoRotate để nhân vật xoay theo hướng di chuyển kể cả khi lock con trỏ;
 		-- chỉ xoay theo hướng ngắm khi nhấn M1 hoặc tung chiêu
 		humanoid.AutoRotate = not lockedNow
+		if character:GetAttribute("LockOnActive") ~= lockedNow then
+			character:SetAttribute("LockOnActive", lockedNow)
+		end
 
 		-- Phát hiện mục tiêu dưới tâm ngắm Crosshair
 		if targetHoverCallback then
