@@ -14,6 +14,7 @@ local SelectController = require(controllersFolder:WaitForChild("SelectControlle
 local GunslingerController = require(controllersFolder:WaitForChild("GunslingerController") :: ModuleScript)
 local ShopController = require(controllersFolder:WaitForChild("ShopController") :: ModuleScript)
 local VfxController = require(controllersFolder:WaitForChild("VfxController") :: ModuleScript)
+local AutoAimController = require(controllersFolder:WaitForChild("AutoAimController") :: ModuleScript)
 
 local CombatController = {}
 
@@ -143,7 +144,10 @@ local function faceAimLocally(aimDir: Vector3): ()
 end
 
 local function triggerAction(actionKey: string): ()
-	local aimDir = CameraController.GetAimDirection()
+	-- Tự ngắm: M1/chiêu quay về mục tiêu gần nhất / giao tranh nhiều nhất (khóa O thì giữ nguyên hướng camera)
+	local camAim = CameraController.GetAimDirection()
+	local aimDir = if actionKey == "Dash" or actionKey == "Shift" then camAim else AutoAimController.Resolve(camAim)
+	local autoAimed = aimDir ~= camAim
 	if actionKey == "M1" then
 		-- Tay súng: gióng tay theo crosshair trước, khớp vai giới hạn (45° trái / 100° phải) nên phần vượt thì thân xoay bù;
 		-- tới CUỐI đoạn gióng mới nổ súng, đạn đi theo hướng KHẨU SÚNG
@@ -164,7 +168,7 @@ local function triggerAction(actionKey: string): ()
 				return
 			end
 			gunFirePending = true
-			local delta = gunTurnNeeded(AnimationController.GetGunAimDir(ch, hand) or aimDir, hand)
+			local delta = gunTurnNeeded(if autoAimed then aimDir else (AnimationController.GetGunAimDir(ch, hand) or aimDir), hand)
 			local turnTime = math.abs(delta) / GUN_TURN_SPEED
 			local prog = AnimationController.GetActionProgress(ch, shotName)
 			local waitTime: number
@@ -183,7 +187,7 @@ local function triggerAction(actionKey: string): ()
 				if curChar ~= ch or not curArm or not curArm:IsA("BasePart") then
 					return
 				end
-				local liveAim = CameraController.GetAimDirection()
+				local liveAim = AutoAimController.Resolve(CameraController.GetAimDirection())
 				local gunDir = -curArm.CFrame.UpVector
 				local muzzle = (curArm.CFrame * CFrame.new(0, -2.05, -0.06)).Position
 				HudController.TriggerCrosshairBloom(7)
@@ -254,6 +258,9 @@ local function onCombatEffect(data: any): ()
 	else
 		if data.Type == "HitImpact" and data.Attacker == localPlayer then
 			HudController.TriggerHitmarker(data.IsHeavy == true)
+			if typeof(data.Target) == "Instance" and data.Target:IsA("Model") then
+				AutoAimController.RecordHit(data.Target)
+			end
 		end
 		VfxController.HandleEffect(data)
 	end
@@ -272,6 +279,7 @@ function CombatController.Init(): ()
 	combatEffectRemote = effectObj
 
 	AnimationController.Init()
+	AutoAimController.Init()
 	HudController.Init(triggerAction, function()
 		ShopController.Toggle()
 	end)
