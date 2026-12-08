@@ -462,7 +462,7 @@ local function handleDash(player: Player, character: Model, moveDir: Vector3?): 
 	elseif classId == PhantomConfig.ClassId or classId == ChronoConfig.ClassId then
 		dashStyle = "Flash"
 		dashForce = 400000
-		dashCfg = { Name = dashCfg.Name, Cooldown = dashCfg.Cooldown, Speed = 420, Duration = 0.07, IFrameDuration = 0.3 }
+		dashCfg = { Name = dashCfg.Name, Cooldown = dashCfg.Cooldown, Speed = 250, Duration = 0.06, IFrameDuration = 0.25 }
 	elseif classId ~= "Omni" then
 		dashCfg = { Name = dashCfg.Name, Cooldown = dashCfg.Cooldown, Speed = 62, Duration = 0.3, IFrameDuration = 0.32 }
 	end
@@ -495,6 +495,10 @@ local function handleDash(player: Player, character: Model, moveDir: Vector3?): 
 		end
 	end
 
+	-- Quay thân theo hướng lướt để pose lộn/chúi/chớp luôn đi về phía trước
+	if classId ~= "Omni" then
+		root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
+	end
 	applyVelocityImpulse(root, dir * dashCfg.Speed + Vector3.new(0, if dashStyle == "Flash" then 0 else 6, 0), dashCfg.Duration, dashForce)
 
 	combatEffectRemote:FireAllClients({

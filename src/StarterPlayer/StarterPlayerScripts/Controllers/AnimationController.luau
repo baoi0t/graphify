@@ -302,16 +302,20 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 			RightHip = CFrame.Angles(math.rad(-55 * k - 35 * push), 0, math.rad(4 * k)),
 		}
 	elseif actionName == "DashRoll" then
-		-- Lộn đúng 1 vòng 360° (kiểu Dark Souls/Elden Ring): co người, lộn tới, đứng dậy
-		local tuck = math.sin(math.clamp(p / 0.9, 0, 1) * math.pi)
-		local flip = easeDash((p - 0.08) / 0.72)
+		-- Lộn thật 1 vòng 360° (Souls): 0-14% ngồi nén lấy đà → 12-80% co người lộn tới → 78-100% tiếp đất ngồi rồi đứng dậy
+		local crouchIn = easeDash(p / 0.14)
+		local tuck = easeDash((p - 0.06) / 0.14) * (1 - easeDash((p - 0.76) / 0.2))
+		local flip = easeDash((p - 0.12) / 0.68)
+		local landing = math.sin(math.clamp((p - 0.78) / 0.22, 0, 1) * math.pi)
+		local prep = crouchIn * (1 - easeDash((p - 0.14) / 0.1)) -- chỉ có ở pha nén đầu
+		local depth = -0.85 * tuck - 0.35 * prep - 0.45 * landing
 		return {
-			Root = CFrame.new(0, -0.6 * tuck, 0) * CFrame.Angles(math.rad(360 * flip), 0, 0),
-			Neck = CFrame.Angles(math.rad(35 * tuck), 0, 0),
-			LeftShoulder = CFrame.Angles(math.rad(70 * tuck), 0, math.rad(18 * tuck)),
-			RightShoulder = CFrame.Angles(math.rad(70 * tuck), 0, math.rad(-18 * tuck)),
-			LeftHip = CFrame.Angles(math.rad(95 * tuck), 0, 0),
-			RightHip = CFrame.Angles(math.rad(95 * tuck), 0, 0),
+			Root = CFrame.new(0, depth, -0.15 * tuck) * CFrame.Angles(math.rad(360 * flip + 14 * prep + 10 * landing), 0, 0),
+			Neck = CFrame.Angles(math.rad(55 * tuck - 10 * prep), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(105 * tuck + 25 * prep), 0, math.rad(26 * tuck)),
+			RightShoulder = CFrame.Angles(math.rad(105 * tuck + 25 * prep), 0, math.rad(-26 * tuck)),
+			LeftHip = CFrame.Angles(math.rad(115 * tuck + 40 * prep + 35 * landing), 0, math.rad(-5 * tuck)),
+			RightHip = CFrame.Angles(math.rad(115 * tuck + 40 * prep + 35 * landing), 0, math.rad(5 * tuck)),
 		}
 	elseif actionName == "DashFlash" then
 		-- Chớp: dáng lao thẳng rất ngắn (2-3 frame)

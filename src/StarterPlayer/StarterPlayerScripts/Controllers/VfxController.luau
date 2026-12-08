@@ -107,11 +107,11 @@ local function spawnFlashAfterimages(character: Model, origin: Vector3?, dir: Ve
 	end
 	local startPos = if typeof(origin) == "Vector3" then origin else root.Position
 	local shift = startPos - root.Position
-	local steps = 8
+	local steps = 5
 	for k = 0, steps do
 		local frac = k / steps
 		local offset = shift + dir * (dist * frac)
-		local life = 0.32 + 0.22 * (1 - frac)
+		local life = 0.2 + 0.14 * (1 - frac)
 		for _, partName in { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
 			local src = character:FindFirstChild(partName)
 			if src and src:IsA("BasePart") then
@@ -126,11 +126,89 @@ local function spawnFlashAfterimages(character: Model, origin: Vector3?, dir: Ve
 	end
 	local mid = startPos + dir * (dist * 0.5)
 	local streak = createEffectPart(Vector3.new(0.9, 0.9, dist), CFrame.lookAt(mid, mid + dir), color, Enum.PartType.Block, 0.2)
-	TweenService:Create(streak, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	TweenService:Create(streak, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		Size = Vector3.new(0.05, 0.05, dist),
 		Transparency = 1,
 	}):Play()
-	Debris:AddItem(streak, 0.33)
+	Debris:AddItem(streak, 0.23)
+	-- Lớp 2: lõi trắng chớp ở điểm đi và điểm đến
+	for _, p in { startPos, startPos + dir * dist } do
+		local core = createEffectPart(Vector3.new(2.4, 2.4, 2.4), CFrame.new(p), Color3.new(1, 1, 1), Enum.PartType.Ball, 0.1)
+		TweenService:Create(core, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Size = Vector3.new(6, 6, 6),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(core, 0.17)
+	end
+end
+
+-- VFX nhiều lớp cho mọi chiêu (Q/E/R/F): lõi sáng, vòng đất, vòng đứng, cột sáng, tia lửa, vòng trễ
+local CLASS_VFX_COLORS: { [string]: { Color3 } } = {
+	Brawler = { Color3.fromRGB(255, 150, 55), Color3.fromRGB(255, 225, 120) },
+	Gunslinger = { Color3.fromRGB(255, 205, 70), Color3.fromRGB(255, 245, 190) },
+	Phantom = { Color3.fromRGB(165, 110, 255), Color3.fromRGB(225, 200, 255) },
+	Chrono = { Color3.fromRGB(95, 220, 255), Color3.fromRGB(215, 250, 255) },
+	Omni = { Color3.fromRGB(110, 255, 140), Color3.fromRGB(215, 255, 225) },
+}
+
+local function spawnLayeredSkillBurst(character: Model, skillKey: any): ()
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return
+	end
+	local palette = CLASS_VFX_COLORS[tostring(character:GetAttribute("ClassId"))] or CLASS_VFX_COLORS.Brawler
+	local main, accent = palette[1], palette[2]
+	local big = skillKey == "R" or skillKey == "F"
+	local k = if big then 1.7 else 1
+	local cf = root.CFrame
+	local groundCF = CFrame.new(cf.Position - Vector3.new(0, 2.8, 0))
+	local flat = groundCF * CFrame.Angles(0, 0, math.rad(90))
+
+	-- Lớp 1: lõi trắng chớp rất nhanh
+	local core = createEffectPart(Vector3.new(2, 2, 2) * k, cf, Color3.new(1, 1, 1), Enum.PartType.Ball, 0.05)
+	TweenService:Create(core, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(7, 7, 7) * k,
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(core, 0.19)
+
+	-- Lớp 2: quầng màu bao quanh lõi (chậm hơn, mờ hơn)
+	local halo = createEffectPart(Vector3.new(3, 3, 3) * k, cf, main, Enum.PartType.Ball, 0.45)
+	TweenService:Create(halo, TweenInfo.new(0.34, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(11, 11, 11) * k,
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(halo, 0.37)
+
+	-- Lớp 3: vòng sốc lan trên mặt đất
+	spawnShockwaveRing(flat, Vector3.new(0.3, 2, 2), Vector3.new(0.2, 15, 15) * k, main, 0.38)
+
+	-- Lớp 4: vòng đứng lao tới trước
+	spawnShockwaveRing(cf * CFrame.new(0, 0, -2.5) * CFrame.Angles(math.rad(90), 0, 0), Vector3.new(0.3, 2, 2), Vector3.new(0.2, 9, 9) * k, accent, 0.28)
+
+	-- Lớp 5: cột sáng vút lên
+	local pillar = createEffectPart(Vector3.new(2.4, 1, 2.4) * k, groundCF * CFrame.new(0, 0.5, 0), accent, Enum.PartType.Cylinder, 0.3)
+	pillar.CFrame = groundCF * CFrame.new(0, 2, 0) * CFrame.Angles(0, 0, math.rad(90))
+	pillar.Size = Vector3.new(1, 2.4 * k, 2.4 * k)
+	TweenService:Create(pillar, TweenInfo.new(0.36, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(14 * k, 0.4, 0.4),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(pillar, 0.4)
+
+	-- Lớp 6: tia lửa tỏa ra
+	spawnSparks(cf.Position, cf.LookVector, if big then 14 else 8, accent, 1.2 * k)
+
+	-- Lớp 7: vòng trễ lớn hơn, mờ hơn
+	task.delay(0.1, function()
+		spawnShockwaveRing(flat, Vector3.new(0.2, 2, 2), Vector3.new(0.12, 22, 22) * k, main, 0.5)
+	end)
+	if big then
+		task.delay(0.2, function()
+			spawnShockwaveRing(flat, Vector3.new(0.2, 2, 2), Vector3.new(0.1, 30, 30), accent, 0.6)
+			spawnSparks(cf.Position, Vector3.new(0, 1, 0), 10, main, 1.6)
+		end)
+	end
 end
 
 local function spawnDamageNumber(position: Vector3, damage: number, isHeavy: boolean, isCrit: boolean?, passiveTags: { string }?): ()
@@ -226,6 +304,9 @@ function VfxController.HandleEffect(data: any): ()
 	end
 
 	local effectType = data.Type
+	if effectType == "SkillVfx" and typeof(data.Character) == "Instance" and data.Character:IsA("Model") then
+		spawnLayeredSkillBurst(data.Character, data.SkillKey)
+	end
 	if OmniVfx.HandleEffect(data) then
 		return
 	end
@@ -321,7 +402,7 @@ function VfxController.HandleEffect(data: any): ()
 			if style == "Roll" then
 				AnimationController.PlayAction(character, "DashRoll", dashDur + 0.08)
 			elseif style == "Flash" then
-				AnimationController.PlayAction(character, "DashFlash", 0.12)
+				AnimationController.PlayAction(character, "DashFlash", 0.1)
 				spawnFlashAfterimages(character, origin, dir, dist, flashColor)
 			else
 				AnimationController.PlayAction(character, "Dash", dashDur + 0.2)
