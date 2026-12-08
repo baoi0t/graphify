@@ -325,9 +325,11 @@ function VfxController.HandleEffect(data: any): ()
 		if typeof(character) == "Instance" and character:IsA("Model") then
 			local actionName = "M1_" .. tostring(step)
 			if step == 1 or step == 2 then
-				AnimationController.PlayAction(character, actionName, 0.24)
-			elseif step == 3 then
 				AnimationController.PlayAction(character, actionName, 0.34)
+			elseif step == 3 then
+				AnimationController.PlayAction(character, actionName, 0.42)
+			elseif step == 4 then
+				AnimationController.PlayAction(character, actionName, 0.5)
 			end
 			local origin = data.Origin
 			if typeof(origin) == "CFrame" then

@@ -208,6 +208,39 @@ local function computeDummyIdlePose(character: Model, t: number): PoseOffsets
 	}
 end
 
+-- Đấm có nhịp: gồng (kéo tay + xoắn ngược) → bật đấm giật cực nhanh → giữ nắm đấm → thu về thế thủ
+local function punchSmooth(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+local function punchOut(x: number): number
+	x = math.clamp(x, 0, 1)
+	return 1 - (1 - x) ^ 3
+end
+
+local function punchPose(isLeft: boolean, p: number, power: number): PoseOffsets
+	local w = punchSmooth(p / 0.26) * (1 - punchSmooth((p - 0.26) / 0.1)) -- gồng
+	local k = punchOut((p - 0.26) / 0.16) * (1 - punchSmooth((p - 0.6) / 0.4)) -- duỗi tay
+	local s = if isLeft then -1 else 1
+	local yaw = s * (46 * k - 30 * w) * power
+	local punchX = 55 - 38 * w + (32 + 8 * power) * k
+	local punchZ = (8 - 4 * k + 10 * w)
+	local guardX = 68 + 4 * w - 6 * k
+	local guardZ = 26 - 6 * k
+	local hip = 20 * s * (k - 0.4 * w) * power
+	local punchArm = CFrame.Angles(math.rad(punchX), math.rad(-s * 10 * k), math.rad(s * punchZ))
+	local guardArm = CFrame.Angles(math.rad(guardX), 0, math.rad(-s * guardZ))
+	return {
+		Root = CFrame.new(0, -0.1 * w - 0.05 * k * power, -0.28 * k * power) * CFrame.Angles(math.rad((8 * k * power) - 3 * w), math.rad(yaw), 0),
+		Neck = CFrame.Angles(math.rad(-4 * k), math.rad(-yaw * 0.9), 0),
+		LeftShoulder = if isLeft then punchArm else guardArm,
+		RightShoulder = if isLeft then guardArm else punchArm,
+		LeftHip = CFrame.Angles(math.rad(hip), 0, math.rad(-4 * w)),
+		RightHip = CFrame.Angles(math.rad(-hip), 0, math.rad(4 * w)),
+	}
+end
+
 local function computeActionPose(actionName: string, p: number, t: number, sideSign: number, intensity: number): PoseOffsets
 	local omniAction = OmniAnimations.ComputeAction(actionName, p, t, sideSign, intensity)
 	if omniAction then
@@ -284,6 +317,14 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 		}
 	end
 
+	if actionName == "M1_1" then
+		return punchPose(true, p, 1)
+	elseif actionName == "M1_2" then
+		return punchPose(false, p, 1)
+	elseif actionName == "M1_4" then
+		return punchPose(false, p, 1.35)
+	end
+
 	-- p trong khoảng [0, 1]
 	local function easeDash(x: number): number
 		x = math.clamp(x, 0, 1)
@@ -349,7 +390,7 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 			RightHip = CFrame.Angles(math.rad(-18 * punch), 0, 0),
 		}
 	elseif actionName == "M1_3" then
-		local spin = p * math.pi * 2
+		local spin = easeDash(p / 0.85) * math.pi * 2
 		local kick = math.sin(math.clamp(p * 1.25, 0, 1) * math.pi)
 		return {
 			Root = CFrame.Angles(math.rad(-12 * kick), -spin, math.rad(18 * kick)),
