@@ -99,6 +99,40 @@ local function spawnDashAfterimage(character: Model): ()
 	end
 end
 
+-- Chớp (Flash): dư ảnh dọc đường đi + vệt neon nối điểm xuất phát → điểm đến
+local function spawnFlashAfterimages(character: Model, origin: Vector3?, dir: Vector3?, dist: number, color: Color3): ()
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") or typeof(dir) ~= "Vector3" then
+		return
+	end
+	local startPos = if typeof(origin) == "Vector3" then origin else root.Position
+	local shift = startPos - root.Position
+	local steps = 8
+	for k = 0, steps do
+		local frac = k / steps
+		local offset = shift + dir * (dist * frac)
+		local life = 0.32 + 0.22 * (1 - frac)
+		for _, partName in { "Torso", "Head", "Left Arm", "Right Arm", "Left Leg", "Right Leg" } do
+			local src = character:FindFirstChild(partName)
+			if src and src:IsA("BasePart") then
+				local ghost = createEffectPart(src.Size, src.CFrame + offset, color, nil, 0.4 + 0.25 * frac)
+				TweenService:Create(ghost, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Transparency = 1,
+					Size = src.Size * 1.06,
+				}):Play()
+				Debris:AddItem(ghost, life + 0.03)
+			end
+		end
+	end
+	local mid = startPos + dir * (dist * 0.5)
+	local streak = createEffectPart(Vector3.new(0.9, 0.9, dist), CFrame.lookAt(mid, mid + dir), color, Enum.PartType.Block, 0.2)
+	TweenService:Create(streak, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.05, 0.05, dist),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(streak, 0.33)
+end
+
 local function spawnDamageNumber(position: Vector3, damage: number, isHeavy: boolean, isCrit: boolean?, passiveTags: { string }?): ()
 	local anchor = Instance.new("Part")
 	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
@@ -277,23 +311,42 @@ function VfxController.HandleEffect(data: any): ()
 		end
 	elseif effectType == "DashVfx" then
 		local character = data.Character
+		local style = data.Style or "Slide"
+		local origin = data.Origin
+		local dir = data.Direction
+		local dist = data.Distance or 14
+		local dashDur = data.Duration or 0.22
+		local flashColor = if typeof(character) == "Instance" and character:GetAttribute("ClassId") == "Chrono" then Color3.fromRGB(110, 225, 255) else Color3.fromRGB(165, 120, 255)
 		if typeof(character) == "Instance" and character:IsA("Model") then
-			AnimationController.PlayAction(character, "Dash", 0.24)
-			spawnDashAfterimage(character)
-			task.delay(0.09, function()
-				if character.Parent then
-					spawnDashAfterimage(character)
-				end
-			end)
+			if style == "Roll" then
+				AnimationController.PlayAction(character, "DashRoll", dashDur + 0.08)
+			elseif style == "Flash" then
+				AnimationController.PlayAction(character, "DashFlash", 0.12)
+				spawnFlashAfterimages(character, origin, dir, dist, flashColor)
+			else
+				AnimationController.PlayAction(character, "Dash", dashDur + 0.2)
+				spawnDashAfterimage(character)
+				task.delay(0.09, function()
+					if character.Parent then
+						spawnDashAfterimage(character)
+					end
+				end)
+			end
 			if character == localPlayer.Character then
 				CameraController.TriggerSkillCamera("Dash")
 			end
 		end
-		local origin = data.Origin
-		local dir = data.Direction
 		if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" then
 			local cf = CFrame.lookAt(origin, origin + dir) * CFrame.Angles(math.rad(90), 0, 0)
-			spawnShockwaveRing(cf, Vector3.new(0.3, 2, 2), Vector3.new(0.15, 7, 7), Color3.fromRGB(255, 175, 80), 0.25)
+			if style == "Flash" then
+				spawnShockwaveRing(cf, Vector3.new(0.3, 2, 2), Vector3.new(0.15, 8, 8), flashColor, 0.2)
+				local endPos = origin + dir * dist
+				spawnShockwaveRing(CFrame.lookAt(endPos, endPos + dir) * CFrame.Angles(math.rad(90), 0, 0), Vector3.new(0.3, 2, 2), Vector3.new(0.15, 8, 8), flashColor, 0.2)
+			elseif style == "Roll" then
+				spawnShockwaveRing(cf, Vector3.new(0.3, 2, 2), Vector3.new(0.15, 5, 5), Color3.fromRGB(200, 185, 150), 0.3)
+			else
+				spawnShockwaveRing(cf, Vector3.new(0.3, 2, 2), Vector3.new(0.15, 7, 7), Color3.fromRGB(255, 175, 80), 0.25)
+			end
 		end
 	elseif effectType == "SkillVfx" then
 		local character = data.Character

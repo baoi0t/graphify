@@ -285,14 +285,44 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 	end
 
 	-- p trong khoảng [0, 1]
+	local function easeDash(x: number): number
+		x = math.clamp(x, 0, 1)
+		return x * x * (3 - 2 * x)
+	end
 	if actionName == "Dash" then
+		-- Slide: đạp nhẹ 1 chân đầu anim rồi giữ tư thế lao chúi như hình tham chiếu (1 tay sau, 1 tay trước), cuối anim thu về
+		local push = math.sin(math.clamp(p / 0.22, 0, 1) * math.pi)
+		local k = easeDash(p / 0.18) * (1 - easeDash((p - 0.78) / 0.22))
 		return {
-			Root = CFrame.new(0, -0.35, 0) * CFrame.Angles(math.rad(34), 0, 0),
-			Neck = CFrame.Angles(math.rad(-26), 0, 0),
-			LeftShoulder = CFrame.Angles(math.rad(-55), 0, math.rad(-22)),
-			RightShoulder = CFrame.Angles(math.rad(-55), 0, math.rad(22)),
-			LeftHip = CFrame.Angles(math.rad(35), 0, 0),
-			RightHip = CFrame.Angles(math.rad(-25), 0, 0),
+			Root = CFrame.new(0, -0.55 * k, 0) * CFrame.Angles(math.rad(62 * k + 6 * push), 0, 0),
+			Neck = CFrame.Angles(math.rad(-48 * k), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(55 * k), 0, math.rad(-16 * k)),
+			RightShoulder = CFrame.Angles(math.rad(-80 * k), 0, math.rad(8 * k)),
+			LeftHip = CFrame.Angles(math.rad(58 * k - 20 * push), 0, math.rad(-4 * k)),
+			RightHip = CFrame.Angles(math.rad(-55 * k - 35 * push), 0, math.rad(4 * k)),
+		}
+	elseif actionName == "DashRoll" then
+		-- Lộn đúng 1 vòng 360° (kiểu Dark Souls/Elden Ring): co người, lộn tới, đứng dậy
+		local tuck = math.sin(math.clamp(p / 0.9, 0, 1) * math.pi)
+		local flip = easeDash((p - 0.08) / 0.72)
+		return {
+			Root = CFrame.new(0, -0.6 * tuck, 0) * CFrame.Angles(math.rad(360 * flip), 0, 0),
+			Neck = CFrame.Angles(math.rad(35 * tuck), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(70 * tuck), 0, math.rad(18 * tuck)),
+			RightShoulder = CFrame.Angles(math.rad(70 * tuck), 0, math.rad(-18 * tuck)),
+			LeftHip = CFrame.Angles(math.rad(95 * tuck), 0, 0),
+			RightHip = CFrame.Angles(math.rad(95 * tuck), 0, 0),
+		}
+	elseif actionName == "DashFlash" then
+		-- Chớp: dáng lao thẳng rất ngắn (2-3 frame)
+		local s = math.sin(math.clamp(p, 0, 1) * math.pi)
+		return {
+			Root = CFrame.new(0, -0.4 * s, 0) * CFrame.Angles(math.rad(70 * s), 0, 0),
+			Neck = CFrame.Angles(math.rad(-55 * s), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(-85 * s), 0, math.rad(-6 * s)),
+			RightShoulder = CFrame.Angles(math.rad(-85 * s), 0, math.rad(6 * s)),
+			LeftHip = CFrame.Angles(math.rad(40 * s), 0, 0),
+			RightHip = CFrame.Angles(math.rad(-45 * s), 0, 0),
 		}
 	elseif actionName == "M1_1" then
 		local punch = math.sin(math.clamp(p * 1.4, 0, 1) * math.pi)
@@ -519,7 +549,7 @@ function AnimationController.PlayAction(character: Model, actionName: string, du
 		SideSign = 1,
 		Intensity = 1,
 	}
-	if actionName ~= "Dash" then
+	if actionName ~= "Dash" and actionName ~= "DashRoll" and actionName ~= "DashFlash" then
 		setFistTrails(character, true)
 	end
 end

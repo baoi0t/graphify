@@ -65,7 +65,7 @@ local function setCooldown(player: Player, key: string, baseDuration: number): (
 	})
 end
 
-local function applyVelocityImpulse(targetRoot: BasePart, velocity: Vector3, duration: number): ()
+local function applyVelocityImpulse(targetRoot: BasePart, velocity: Vector3, duration: number, maxForce: number?): ()
 	local existingAtt = targetRoot:FindFirstChild("CombatImpulseAttachment")
 	local attachment: Attachment
 	if existingAtt and existingAtt:IsA("Attachment") then
@@ -85,7 +85,7 @@ local function applyVelocityImpulse(targetRoot: BasePart, velocity: Vector3, dur
 	local lv = Instance.new("LinearVelocity")
 	lv.Name = "CombatLinearVelocity"
 	lv.Attachment0 = attachment
-	lv.MaxForce = 65000
+	lv.MaxForce = maxForce or 65000
 	lv.VectorVelocity = velocity
 	lv.RelativeTo = Enum.ActuatorRelativeTo.World
 	lv.Parent = targetRoot
@@ -452,6 +452,20 @@ local function handleDash(player: Player, character: Model, moveDir: Vector3?): 
 	elseif classId ~= "Omni" then
 		dashCfg = BrawlerConfig.Dash
 	end
+
+	-- Kiểu lướt theo bản chất nhân vật: Slide (Brawler/mặc định), Roll (Gunslinger lộn 1 vòng), Flash (Phantom/Chrono chớp 2-3 frame)
+	local dashStyle = "Slide"
+	local dashForce: number? = nil
+	if classId == GunslingerConfig.ClassId then
+		dashStyle = "Roll"
+		dashCfg = { Name = dashCfg.Name, Cooldown = dashCfg.Cooldown, Speed = 36, Duration = 0.55, IFrameDuration = 0.42 }
+	elseif classId == PhantomConfig.ClassId or classId == ChronoConfig.ClassId then
+		dashStyle = "Flash"
+		dashForce = 400000
+		dashCfg = { Name = dashCfg.Name, Cooldown = dashCfg.Cooldown, Speed = 420, Duration = 0.07, IFrameDuration = 0.3 }
+	elseif classId ~= "Omni" then
+		dashCfg = { Name = dashCfg.Name, Cooldown = dashCfg.Cooldown, Speed = 62, Duration = 0.3, IFrameDuration = 0.32 }
+	end
 	setCooldown(player, "Dash", dashCfg.Cooldown)
 	local stats = ShopService.GetPlayerStats(player)
 	triggerSpellbladeWindow(character, stats)
@@ -481,10 +495,13 @@ local function handleDash(player: Player, character: Model, moveDir: Vector3?): 
 		end
 	end
 
-	applyVelocityImpulse(root, dir * dashCfg.Speed + Vector3.new(0, 6, 0), dashCfg.Duration)
+	applyVelocityImpulse(root, dir * dashCfg.Speed + Vector3.new(0, if dashStyle == "Flash" then 0 else 6, 0), dashCfg.Duration, dashForce)
 
 	combatEffectRemote:FireAllClients({
 		Type = if character:GetAttribute("ClassId") == "Omni" then "OmniDash" else "DashVfx",
+		Style = dashStyle,
+		Distance = dashCfg.Speed * dashCfg.Duration,
+		Duration = dashCfg.Duration,
 		AlienId = character:GetAttribute("AlienId"),
 		Character = character,
 		Direction = dir,
