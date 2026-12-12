@@ -39,45 +39,59 @@ local PhantomConfig = {
 
 	ComboResetTime = 1.5,
 
-	-- Nội tại: đứng yên lâu và đã rời giao tranh thì tự tàng hình; vỡ ẩn khi tấn công hoặc bị đánh
-	Stealth = { IdleTime = 1.5, IdleSpeed = 2, PassiveCombatDelay = 2.0, SelfAlpha = 0.65 },
-	AmbushMult = 2.2,
+	-- NỘI TẠI: Bước Chân Vô Thanh (Phantom Step)
+	-- Hết giao tranh PassiveDelay giây (hoặc ngay sau khi hạ gục) tự hòa vào bóng tối: Transparency 0.85, +tốc độ
+	-- Tàng hình tuyệt đối (Khói / Đại chiêu): Transparency 1, ẩn tên + thanh máu
+	Stealth = {
+		PassiveDelay = 3.0, AfterKillDelay = 0.6,
+		PassiveAlpha = 0.85, AbsoluteAlpha = 1.0,
+		SelfPassiveAlpha = 0.7, SelfAbsoluteAlpha = 0.82,
+		SpeedBonus = 0.12,
+	},
+	-- Đòn đầu khi thoát tàng hình luôn chí mạng; đánh từ phía sau nhân lên BackstabMult
+	StealthCritMult = 1.6,
+	BackstabMult = 2.5,
 
 	Combo = {
-		{ Name = "Nhát Cắt Thứ Nhất", Damage = 12, AdRatio = 0.7, Cooldown = 0.30, Forward = 3.2, Box = V(5.5, 6, 6.5), Knock = 6, KnockUp = 0, Hitstun = 0.12 },
-		{ Name = "Nhát Cắt Thứ Hai", Damage = 12, AdRatio = 0.7, Cooldown = 0.30, Forward = 3.2, Box = V(5.5, 6, 6.5), Knock = 6, KnockUp = 0, Hitstun = 0.12 },
-		{ Name = "Đâm Xuyên Bóng Tối", Damage = 20, AdRatio = 1.0, Cooldown = 0.5, Forward = 3.6, Box = V(5, 6, 8), Knock = 22, KnockUp = 8, Hitstun = 0.35, IsFinisher = true },
+		{ Name = "Cắt Cổ Họng", Damage = 10, AdRatio = 0.7, Cooldown = 0.26, Anim = 0.30, Forward = 3.5, Box = V(4.6, 6, 7.2), Knock = 3, KnockUp = 0, Hitstun = 0.10, HitDelay = 0.07 },
+		{ Name = "Đâm Sườn Non", Damage = 11, AdRatio = 0.7, Cooldown = 0.26, Anim = 0.30, Forward = 3.5, Box = V(4.2, 6, 7.2), Knock = 3, KnockUp = 0, Hitstun = 0.10, HitDelay = 0.07 },
+		{ Name = "Rạch Gân Khoeo", Damage = 9, AdRatio = 0.6, Cooldown = 0.30, Anim = 0.35, Forward = 3.4, Box = V(5.0, 6, 7.2), Knock = 2, KnockUp = 0, Hitstun = 0.12, HitDelay = 0.10, Slow = 0.30, SlowTime = 1.5 },
+		{ Name = "Đâm Điểm Mù", Damage = 18, AdRatio = 1.0, Cooldown = 0.42, Anim = 0.40, Forward = 3.8, Box = V(4.4, 6, 7.8), Knock = 10, KnockUp = 0, Hitstun = 0.30, HitDelay = 0.14, IsFinisher = true, Bleed = { Time = 4, Tick = 0.5, Dmg = 3, AdRatio = 0.06 } },
 	},
 
 	Dash = { Name = "Lướt Bóng", Cooldown = 1.4, Speed = 70, Duration = 0.2, IFrameDuration = 0.24 },
 
 	Skills = {
+		-- Q = Shadow Blink (Z trong prompt): lướt khói ra sau lưng mục tiêu, đâm chí mạng. Mục tiêu quay lưng → hồi 50% hồi chiêu
 		Q = {
-			Key = "Q", Name = "Ẩn Thân", Subtitle = "Biến mất trong 6s, +25% tốc độ. Đòn đầu tiên khi ẩn gây sát thương Phục Kích x2.2",
-			Kind = "Vanish", Cooldown = 10, Damage = 0, AdRatio = 0, ApRatio = 0, Mana = 20,
-			Color = C(170, 130, 255),
-			Duration = 6, SpeedBonus = 0.25,
+			Key = "Q", Name = "Lướt Bóng", Subtitle = "Hóa khói đen xuất hiện sau lưng mục tiêu, đâm chí mạng từ điểm mù. Mục tiêu quay lưng: hồi 50% hồi chiêu",
+			Kind = "Blink", Cooldown = 7, Damage = 32, AdRatio = 1.0, ApRatio = 0, Mana = 20,
+			Color = C(150, 110, 230),
+			Range = 36, Behind = 2.4, Stun = 0.35, Knock = 8, KnockUp = 0, CritMult = 1.8, BackRefund = 0.5,
 		},
+		-- E = Smoke Bomb (X): vùng khói 4s, địch chậm + mù tầm nhìn, bản thân tàng hình tuyệt đối
 		E = {
-			Key = "E", Name = "Xuất Hiện Sau Lưng", Subtitle = "Chớp mắt hiện ra sau lưng kẻ địch gần nhất rồi đâm, choáng ngắn. Từ lúc ẩn gây x1.8",
-			Kind = "Appear", Cooldown = 8, Damage = 30, AdRatio = 0.9, ApRatio = 0, Mana = 25,
-			Color = C(190, 90, 255),
-			Range = 38, Behind = 3.2, Stun = 0.5, Knock = 16, KnockUp = 0, AmbushMult = 1.8,
+			Key = "E", Name = "Bom Khói Tử Thần", Subtitle = "Ném bom khói tạo vùng mù 4s: địch bị chậm và mất tầm nhìn; bạn tàng hình tuyệt đối",
+			Kind = "Smoke", Cooldown = 14, Damage = 0, AdRatio = 0, ApRatio = 0, Mana = 25,
+			Color = C(90, 70, 130),
+			Duration = 4, Radius = 14, Slow = 0.35, SpeedBonus = 0.15,
 		},
+		-- R = Phi Đao Độc Dược (C): 3 phi đao hình quạt, Poison DOT + lộ vị trí
 		R = {
-			Key = "R", Name = "Ảo Ảnh Mồi Nhử", Subtitle = "Để lại phân thân chạy về phía trước rồi nổ sau 2s; bạn tàng hình ngay",
-			Kind = "Decoy", Cooldown = 12, Damage = 35, AdRatio = 0.8, ApRatio = 0, Mana = 30,
-			Color = C(120, 90, 255),
-			Fuse = 2, RunDistance = 16, Radius = 11, Stun = 0.7, Knock = 22, KnockUp = 24, StealthTime = 5,
+			Key = "R", Name = "Phi Đao Độc", Subtitle = "Búng cổ tay phóng 3 phi đao tẩm độc hình quạt: gây độc theo thời gian và làm lộ vị trí mục tiêu",
+			Kind = "Knives", Cooldown = 8, Damage = 13, AdRatio = 0.45, ApRatio = 0, Mana = 20,
+			Color = C(120, 230, 150),
+			Count = 3, FanDeg = 16, Speed = 120, Range = 60, HitRadius = 3.2,
+			Poison = { Time = 5, Tick = 1, Dmg = 4, AdRatio = 0.10 }, MarkTime = 5,
 		},
-		-- ĐẠI CHIÊU (SIGNATURE)
+		-- F = ULTIMATE (V): Lưỡi Hái Ngàn Năm / Thợ Săn Bóng Đêm
 		F = {
-			Key = "F", Name = "Màn Đêm Tuyệt Đối", Subtitle = "Tàng hình tuyệt đối và bất khả xâm phạm: liên tục xuất hiện quanh kẻ địch cắt 7 nhát rồi bồi nhát cuối",
-			Kind = "Eclipse", Cooldown = 40, Damage = 55, AdRatio = 1.0, ApRatio = 0, Mana = 75,
+			Key = "F", Name = "Lưỡi Hái Ngàn Năm", Subtitle = "8s Thợ Săn Bóng Đêm: tàng hình hoàn toàn, mỗi M1 tự lướt xuyên mục tiêu từ góc khuất; nhát thứ 4 nhảy lên cắm dao từ trên không xuống gáy",
+			Kind = "Requiem", Cooldown = 45, Damage = 24, AdRatio = 0.8, ApRatio = 0, Mana = 75,
 			Color = C(190, 150, 255),
-			Radius = 45, Strikes = 7, FirstDelay = 0.35, Interval = 0.42, Behind = 3.0,
-			FinalDamage = 200, FinalAdRatio = 2.5, FinalKnock = 40, FinalKnockUp = 36, FinalStun = 1.0,
-			StealthAfter = 4, MissCooldown = 5, MissRefund = 0.6,
+			Duration = 8, Range = 42, HitInterval = 0.34, Behind = 2.2, RevealTime = 0.2,
+			FinalDamage = 130, FinalAdRatio = 2.0, FinalKnock = 14, FinalKnockUp = 0, FinalStun = 0.9, FinalEvery = 4,
+			MissCooldown = 4, MissRefund = 0.6,
 		},
 	},
 }

@@ -13,6 +13,7 @@ local controllersFolder = script.Parent
 local AnimationController = require(controllersFolder:WaitForChild("AnimationController"))
 local CameraController = require(controllersFolder:WaitForChild("CameraController"))
 local ChronoConfig = require(ReplicatedStorage.Shared.Config.ChronoConfig)
+local StandAnims = require(controllersFolder:WaitForChild("ChronoStandAnims"))
 
 local ChronoVfx = {}
 
@@ -491,6 +492,47 @@ local function ensureGhosts(st)
 	end
 end
 
+-- vị trí stand khi đánh M1 theo từng đòn: { khoảng cách tới mục tiêu, lệch ngang (nhân pside; đòn 4 dùng trực tiếp), độ cao }
+local STAND_PIN = {
+	{ 4.0, 0.7, 1.0 }, -- 1 Jab phải
+	{ 3.8, 0.7, 1.0 }, -- 2 Móc trái
+	{ 2.4, 0.7, 0.8 }, -- 3 Uppercut
+	{ 4.4, -0.6, 0.6 }, -- 4 Đá tống
+	{ 5.0, 0.5, 1.0 }, -- 5 ORA finisher
+}
+
+-- Ora Ora: chu kỳ 0.4s (24 frame), mỗi tay đấm 2 lần/chu kỳ (nhịp 12 frame), tay trái lệch pha 6 frame
+local BARRAGE_SUB = 0.2
+local function bHash(n, k)
+	local x = sin(n * 12.9898 + k * 78.233) * 43758.5453
+	return x - math.floor(x)
+end
+-- 0-4f vươn (expo out), 4-5f giữ, 5-8f thu giật (linear gắt), 8-12f nghỉ ở sườn
+local function bCurve(ph)
+	local f = ph * 12
+	if f < 4 then
+		return (1 - 2 ^ (-10 * f / 4)) / (1 - 2 ^ -10)
+	elseif f < 5 then
+		return 1
+	elseif f < 8 then
+		return 1 - (f - 5) / 3
+	end
+	return 0
+end
+-- Transform khớp vai khớp rời: tịnh tiến ra xa thân (forward = +X phải / -X trái, outward = +Z), hình nón ngẫu nhiên
+local function bShoulder(side, now)
+	local u = now / BARRAGE_SUB + (if side < 0 then 0.5 else 0)
+	local n = math.floor(u)
+	local e = bCurve(u - n)
+	local ky, kx, kr = bHash(n, side), bHash(n, side * 3.7), bHash(n, side * 9.1)
+	local reach = (2.3 + kr) * e
+	local th = rad(30 + (90 + (ky - 0.5) * 40 - 30) * e)
+	return CF(side * reach, (ky - 0.5) * 1.4 * e, (0.15 + 0.7 * kx) * e)
+		* ANG(0, rad((kx - 0.5) * 32 * e), 0)
+		* ANG(0, 0, side * th)
+		* ANG(0, rad(side * 22 * e), 0), e
+end
+
 local function updateStands(dt)
 	local now = os.clock()
 	local cfg = ChronoConfig.Stand
@@ -526,7 +568,7 @@ local function updateStands(dt)
 
 		local barrage = now < st.BarrageUntil
 		local sincePunch = now - st.PunchAt
-		local attacking = barrage or sincePunch < 0.3
+		local attacking = barrage or sincePunch < (StandAnims.Dur[st.Step] or 0.3)
 		local troot = pickTarget(char, root, st, now, if barrage then 1.8 else 1)
 		local rp = root.Position
 		local rlook = flat(root.CFrame.LookVector, V3(0, 0, -1))
@@ -535,18 +577,21 @@ local function updateStands(dt)
 		local pside = if st.Side == 2 then 1 else -1
 		local step = st.Step
 		local pinned = troot ~= nil and (attacking or sincePunch < 0.55)
-		local bob = sin(now * 2.4) * 0.25
+		local bob = sin(now * math.pi) * 0.25 -- lơ lửng/thở chu kỳ 2.0s, biên độ 0.25 studs
 
 		local goalPos, faceDir
 		if pinned then
-			local f = if step == 3 and not barrage then -d0 else d0
-			local dist, lateral = 2.3, -pside * 1.45
+			local f = d0
+			local dist, lateral, yoff = 2.8, 0, 1.0
 			if barrage then
-				dist, lateral = 3.0, 0
-			elseif step == 4 then
-				dist = 2.1
+				dist = 3.0
+			else
+				-- khoảng cách/lệch ngang/độ cao theo từng đòn (tính cả tầm vươn khớp rời của tay-chân)
+				local pin = STAND_PIN[step] or STAND_PIN[1]
+				dist, yoff = pin[1], pin[3]
+				lateral = if step == 4 then pin[2] else pside * pin[2]
 			end
-			goalPos = tpos - f * dist + f:Cross(UP) * lateral + V3(0, if step == 4 and not barrage then 0.4 else 1.0, 0)
+			goalPos = tpos - f * dist + f:Cross(UP) * lateral + V3(0, yoff, 0)
 			faceDir = f
 		elseif barrage then
 			-- Q không có mục tiêu: vẫn lao ra phía trước tầm đánh, không đứng tại chỗ
@@ -565,61 +610,48 @@ local function updateStands(dt)
 		local face = flat(st.Face, faceDir)
 		local base = CFrame.lookAt(st.Pos, st.Pos + face)
 
-		-- nhịp đấm
-		local e = 0
-		if not barrage and sincePunch < 0.24 then
-			e = sin(math.clamp(sincePunch / 0.24, 0, 1) * math.pi) * (if st.Heavy then 1.2 else 1)
-		end
-		-- xoắn thân mạnh theo tay đấm; step 4 = cú đá (ngả thân ra sau)
-		local kick = step == 4 and not barrage
-		local yaw, lean, roll = pside * e * rad(55), e * rad(16), 0
-		if kick then
-			yaw, lean = pside * e * rad(20), -math.min(e, 1) * rad(32)
-		end
+		-- tư thế: Stand_Idle / M1 5 đòn khớp rời (ChronoStandAnims) hoặc nhánh barrage Ora Ora cũ
+		local T
+		local yaw, lean = 0, 0
 		if barrage then
-			yaw, lean, roll = sin(now * 41) * rad(46), rad(14), sin(now * 43) * rad(7)
+			local _, eR0 = bShoulder(1, now)
+			local _, eL0 = bShoulder(-1, now)
+			yaw, lean = -(eR0 - eL0) * rad(5), rad(12 + (eR0 + eL0) * 1.6)
+			st.LastCh = nil
+		else
+			if st.NewPunch then
+				st.NewPunch = false
+				st.From = st.LastCh -- trộn mượt từ pose đang có sang đòn mới
+			end
+			local ch = StandAnims.Compute(step, sincePunch, now, st.From)
+			st.LastCh = ch
+			T = StandAnims.Pose(ch, S, now)
 		end
-		local up = base * CF(0, -0.9 * S, 0) * ANG(-lean, yaw, roll) * CF(0, 0.9 * S, 0)
+		local up = if T then base * T.Root else base * CF(0, -0.9 * S, 0) * ANG(-lean, yaw, 0) * CF(0, 0.9 * S, 0)
 
 		-- thân: HumanoidRootPart của rig R6 thật (RootJoint C0=C1 nên Torso trùng HRP)
 		local J = st.J
 		st.Model.HumanoidRootPart.CFrame = up
-		J.Neck.Transform = CFrame.identity
+		J.Neck.Transform = if T then T.Neck else CFrame.identity
 
-		-- 2 tay: Motor6D vai chuẩn R6 (th>0 = vung ra trước; tay trái đảo dấu)
+		-- 2 tay: Motor6D vai R6 (khớp rời: Transform có tịnh tiến); barrage dùng bShoulder
 		for _, side in { -1, 1 } do
-			local k = if side < 0 then "L" else "R"
-			local th = rad(8) * sin(now * 2.4 + side)
-			if barrage then
-				-- đấm luân phiên ~13 nhịp/s (mỗi tay ~6.5Hz)
-				th = rad(65 + 25 * sin(now * 41 + (if side < 0 then 0 else math.pi)))
-			elseif sincePunch < 0.5 then
-				th = rad(42)
-				if side == pside and sincePunch < 0.24 then
-					if kick then
-						th = rad(20)
-					else
-						th = rad(55 + 40 * math.min(e, 1))
-					end
-				end
+			local name = if side < 0 then "Left Shoulder" else "Right Shoulder"
+			if T then
+				J[name].Transform = if side < 0 then T.LS else T.RS
+			else
+				J[name].Transform = (bShoulder(side, now))
 			end
-			J[if side < 0 then "Left Shoulder" else "Right Shoulder"].Transform = ANG(0, 0, side * th)
 		end
 
-		-- 2 chân: Motor6D hông chuẩn R6
+		-- 2 chân: Motor6D hông R6
 		for _, side in { -1, 1 } do
-			local k = if side < 0 then "L" else "R"
-			local th = rad(6) * sin(now * 2.4 + side)
-			if barrage then
-				th = if side == 1 then rad(78) else rad(-22)
-			elseif e > 0 then
-				if kick then
-					th = if side == pside then rad(80) * math.min(e, 1) else -rad(12) * math.min(e, 1)
-				else
-					th = if side == pside then rad(38) * e else -rad(30) * e
-				end
+			local name = if side < 0 then "Left Hip" else "Right Hip"
+			if T then
+				J[name].Transform = if side < 0 then T.LH else T.RH
+			else
+				J[name].Transform = ANG(0, 0, side * (if side == 1 then rad(26) else rad(-22)))
 			end
-			J[if side < 0 then "Left Hip" else "Right Hip"].Transform = ANG(0, 0, side * th)
 		end
 
 		-- độ trong suốt
@@ -701,6 +733,10 @@ local function getStand(char)
 		A = 0, GA = 0, PunchAt = 0, Side = 1, Step = 1, Heavy = false, BarrageUntil = 0,
 		PickAt = 0, Model = model, J = J, List = list, FaceDecal = face, Chest = chest, Ghost = {},
 	}
+	st.ArmTrails = {
+		addWindTrail(J["Right Shoulder"].Part1),
+		addWindTrail(J["Left Shoulder"].Part1),
+	}
 	stands[char] = st
 	if not standConn then
 		standConn = RunService.RenderStepped:Connect(updateStands)
@@ -719,9 +755,10 @@ function ChronoVfx.Punch(data)
 	end
 	local step = data.Step or 1
 	local heavy = data.Heavy == true
-	AnimationController.PlayAction(char, "C_Punch" .. step, if heavy then 0.6 else 0.36)
+	AnimationController.PlayAction(char, "C_Punch" .. step, StandAnims.Dur[step] or 0.4)
 	local st = getStand(char)
 	st.PunchAt = os.clock()
+	st.NewPunch = true
 	st.Side = if step % 2 == 1 then 2 else 1
 	st.Step = step
 	st.Heavy = heavy

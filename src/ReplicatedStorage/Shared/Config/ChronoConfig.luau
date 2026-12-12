@@ -44,11 +44,13 @@ local ChronoConfig = {
 	-- Scale = cỡ người của stand; TargetRange = tầm chọn mục tiêu quanh chủ (studs, ~2.5m); Ghosts = số tay ma khi ORA ORA
 	Stand = { Offset = V(2.2, 0.8, 2.6), IdleFade = 3.0, Color = C(120, 190, 255), Scale = 1.25, TargetRange = 9, Ghosts = 28 },
 
+	-- 5 đòn khớp rời kiểu Star Platinum (anim: ChronoStandAnims). HitDelay = giây từ lúc ra đòn đến lúc nắm đấm chạm (khớp đỉnh impact của anim)
 	Combo = {
-		{ Name = "Đấm Thẳng", Damage = 12, AdRatio = 0.7, Cooldown = 0.26, Forward = 3.4, Box = V(5.5, 6, 6.5), Knock = 5, KnockUp = 0, Hitstun = 0.12 },
-		{ Name = "Đấm Móc", Damage = 12, AdRatio = 0.7, Cooldown = 0.26, Forward = 3.4, Box = V(5.5, 6, 6.5), Knock = 5, KnockUp = 0, Hitstun = 0.12 },
-		{ Name = "Đấm Tạt", Damage = 14, AdRatio = 0.8, Cooldown = 0.28, Forward = 3.4, Box = V(6, 6, 6.5), Knock = 6, KnockUp = 0, Hitstun = 0.14 },
-		{ Name = "Cú Đấm Hất Tung", Damage = 26, AdRatio = 1.3, Cooldown = 0.55, Forward = 3.8, Box = V(6.5, 7, 8), Knock = 28, KnockUp = 22, Hitstun = 0.4, IsFinisher = true },
+		{ Name = "Jab Thẳng Phải", Damage = 12, AdRatio = 0.7, Cooldown = 0.34, HitDelay = 0.12, Forward = 3.8, Box = V(5.5, 6, 7.5), Knock = 5, KnockUp = 0, Hitstun = 0.14 },
+		{ Name = "Móc Ngang Trái", Damage = 13, AdRatio = 0.75, Cooldown = 0.34, HitDelay = 0.14, Forward = 3.6, Box = V(6.5, 6, 7), Knock = 6, KnockUp = 0, Hitstun = 0.15 },
+		{ Name = "Móc Ngược Hất Tung", Damage = 18, AdRatio = 0.9, Cooldown = 0.4, HitDelay = 0.16, Forward = 3.2, Box = V(5.5, 8, 6.5), Knock = 8, KnockUp = 24, Hitstun = 0.3 },
+		{ Name = "Đá Tống Ngang", Damage = 16, AdRatio = 0.85, Cooldown = 0.4, HitDelay = 0.17, Forward = 4.2, Box = V(5.5, 6, 8.5), Knock = 16, KnockUp = 0, Hitstun = 0.25 },
+		{ Name = "ORA! Đấm Quyết Định", Damage = 28, AdRatio = 1.4, Cooldown = 0.6, HitDelay = 0.19, Forward = 4.4, Box = V(6.5, 7, 9.5), Knock = 30, KnockUp = 12, Hitstun = 0.45, IsFinisher = true },
 	},
 
 	Dash = { Name = "Lướt Thực Thể", Cooldown = 1.6, Speed = 64, Duration = 0.2, IFrameDuration = 0.24 },

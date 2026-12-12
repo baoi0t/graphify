@@ -118,7 +118,7 @@ local function handleM1(player, character, aimDir)
 	local boxCF = CFrame.lookAt(root.Position + forward * hit.Forward, root.Position + forward * (hit.Forward + 1))
 	ctx.FireAll({ Type = "ChPunch", Character = character, Step = step, Count = #combo, Origin = root.CFrame, Heavy = hit.IsFinisher == true, Color = COLOR })
 
-	task.delay(0.07, function()
+	task.delay(hit.HitDelay or 0.07, function()
 		if not alive(character) then
 			return
 		end

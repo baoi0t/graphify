@@ -220,14 +220,21 @@ local function punchOut(x: number): number
 end
 
 local function punchPose(isLeft: boolean, p: number, power: number): PoseOffsets
-	local w = punchSmooth(p / 0.26) * (1 - punchSmooth((p - 0.26) / 0.1)) -- gồng
-	local k = punchOut((p - 0.26) / 0.16) * (1 - punchSmooth((p - 0.6) / 0.4)) -- duỗi tay
+	-- Timeline 24 frame @60fps: lấy đà f0-6 (Quad Out) → đấm f7-10 (Cubic Out) → giữ f11-15 (rung nhẹ) → thu f16-24 (Sine InOut)
+	local f = math.clamp(p, 0, 1) * 24
+	local windIn = 1 - (1 - math.clamp(f / 6, 0, 1)) ^ 2
+	local strike = punchOut((f - 6.5) / 3.5)
+	local rec = 0.5 - 0.5 * math.cos(math.pi * math.clamp((f - 15) / 9, 0, 1))
+	local w = windIn * (1 - strike) * (1 - rec) -- gồng
+	local k = strike * (1 - rec) -- duỗi tay
+	local shake = if f >= 10.5 and f <= 15 then math.sin(f * 4.7) * 1.5 * (1 - rec) else 0
 	local s = if isLeft then -1 else 1
-	local yaw = s * (46 * k - 30 * w) * power
-	local punchX = 55 - 38 * w + (32 + 8 * power) * k
-	local punchZ = (8 - 4 * k + 10 * w)
-	local guardX = 68 + 4 * w - 6 * k
-	local guardZ = 26 - 6 * k
+	local yaw = s * (35 * k - 25 * w) * power + shake
+	-- Tay đấm: kéo ra sau khi gồng rồi duỗi thẳng ~90° (R6 không có khuỷu). Tay thủ HẠ xuống/ra ngoài + vung nhẹ ra sau để 2 tay không dính vào nhau
+	local punchX = 20 - 60 * w + (68 + 22 * (power - 1)) * k
+	local punchZ = 14 * w + 3 * k
+	local guardX = 18 + 14 * w - 28 * k
+	local guardZ = 24 + 6 * k
 	local hip = 20 * s * (k - 0.4 * w) * power
 	local punchArm = CFrame.Angles(math.rad(punchX), math.rad(-s * 10 * k), math.rad(s * punchZ))
 	local guardArm = CFrame.Angles(math.rad(guardX), 0, math.rad(-s * guardZ))
@@ -390,15 +397,17 @@ local function computeActionPose(actionName: string, p: number, t: number, sideS
 			RightHip = CFrame.Angles(math.rad(-18 * punch), 0, 0),
 		}
 	elseif actionName == "M1_3" then
-		local spin = easeDash(p / 0.85) * math.pi * 2
-		local kick = math.sin(math.clamp(p * 1.25, 0, 1) * math.pi)
+		-- Đá quét: gồng xoay ngược nhẹ → xoay vào ~60° đá bật chân phải → thu về (KHÔNG xoay 360°)
+		local w = easeDash(p / 0.3) * (1 - easeDash((p - 0.3) / 0.1))
+		local kick = easeDash((p - 0.28) / 0.14) * (1 - easeDash((p - 0.62) / 0.38))
+		local yawDeg = 28 * w - 62 * kick
 		return {
-			Root = CFrame.Angles(math.rad(-12 * kick), -spin, math.rad(18 * kick)),
-			Neck = CFrame.Angles(0, math.rad(15), 0),
-			LeftShoulder = CFrame.Angles(math.rad(45), 0, math.rad(-42)),
-			RightShoulder = CFrame.Angles(math.rad(45), 0, math.rad(42)),
-			LeftHip = CFrame.Angles(math.rad(-12), 0, 0),
-			RightHip = CFrame.Angles(math.rad(98 * kick), 0, math.rad(28 * kick)),
+			Root = CFrame.new(0, -0.05 * w, -0.2 * kick) * CFrame.Angles(math.rad(-8 * kick + 5 * w), math.rad(yawDeg), math.rad(12 * kick)),
+			Neck = CFrame.Angles(0, math.rad(-yawDeg * 0.8), 0),
+			LeftShoulder = CFrame.Angles(math.rad(40 + 30 * w - 10 * kick), 0, math.rad(-20 - 50 * kick)),
+			RightShoulder = CFrame.Angles(math.rad(15 - 30 * kick), 0, math.rad(35)),
+			LeftHip = CFrame.Angles(math.rad(-12 * kick), 0, 0),
+			RightHip = CFrame.Angles(math.rad(95 * kick - 15 * w), 0, math.rad(30 * kick)),
 		}
 	elseif actionName == "M1_4" then
 		if p < 0.3 then

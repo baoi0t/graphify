@@ -200,7 +200,7 @@ local ghosted = {}
 local savedDecal = setmetatable({}, { __mode = "k" })
 local savedEnabled = setmetatable({}, { __mode = "k" })
 
-local function applyInstance(inst, on, alpha)
+local function applyInstance(inst, on, alpha, absolute)
 	if inst:IsA("BasePart") then
 		if inst.Name ~= "HumanoidRootPart" then
 			inst.LocalTransparencyModifier = if on then alpha else 0
@@ -216,7 +216,7 @@ local function applyInstance(inst, on, alpha)
 			savedDecal[inst] = nil
 		end
 	elseif inst:IsA("ParticleEmitter") or inst:IsA("Trail") or inst:IsA("Beam") or inst:IsA("PointLight") or inst:IsA("SpotLight") or inst:IsA("Highlight") or inst:IsA("BillboardGui") then
-		if on then
+		if on and absolute then
 			if savedEnabled[inst] == nil then
 				savedEnabled[inst] = inst.Enabled
 			end
@@ -228,10 +228,20 @@ local function applyInstance(inst, on, alpha)
 	end
 end
 
-local function applyGhost(char, on)
-	local alpha = if isLocal(char) then PhantomConfig.Stealth.SelfAlpha else 1
+-- level: "Passive" (mờ 0.85) | "Absolute" (biến mất 1.0, ẩn tên + thanh máu + hiệu ứng)
+local function applyGhost(char, on, level, alpha)
+	local st = PhantomConfig.Stealth
+	local absolute = level == "Absolute"
+	local a = alpha or (if absolute then st.AbsoluteAlpha else st.PassiveAlpha)
+	if isLocal(char) then
+		a = math.min(a, if absolute then st.SelfAbsoluteAlpha else st.SelfPassiveAlpha)
+	end
 	for _, d in char:GetDescendants() do
-		applyInstance(d, on, alpha)
+		applyInstance(d, on, a, absolute)
+	end
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum and not isLocal(char) then
+		hum.DisplayDistanceType = if on and absolute then Enum.HumanoidDisplayDistanceType.None else Enum.HumanoidDisplayDistanceType.Viewer
 	end
 end
 
@@ -262,7 +272,7 @@ local function setSelfIndicator(on)
 		lb.TextColor3 = VIOLET
 		lb.TextStrokeTransparency = 0.4
 		lb.TextTransparency = 1
-		lb.Text = "ẨN THÂN  •  Đòn đánh đầu tiên = PHỤC KÍCH x2.2"
+		lb.Text = "TÀNG HÌNH TUYỆT ĐỐI  •  Đòn đầu = ÁM SÁT (x2.5 từ phía sau)"
 		lb.Parent = sg
 		tw(lb, 0.3, { TextTransparency = 0 })
 		local cc = Instance.new("ColorCorrectionEffect")
@@ -285,10 +295,11 @@ function PhantomVfx.Stealth(data)
 		return
 	end
 	local on = data.On == true
-	ghosted[char] = if on then true else nil
-	applyGhost(char, on)
+	local level = data.Level or "Passive"
+	ghosted[char] = if on then { Level = level, Alpha = data.Alpha } else nil
+	applyGhost(char, on, level, data.Alpha)
 	if isLocal(char) then
-		setSelfIndicator(on)
+		setSelfIndicator(on and level == "Absolute")
 	end
 	local root = charRoot(char)
 	if root then
@@ -309,14 +320,14 @@ RunService.Heartbeat:Connect(function(dt)
 		return
 	end
 	acc = 0
-	for char in ghosted do
+	for char, info in ghosted do
 		if not char.Parent then
 			ghosted[char] = nil
 			if char == localPlayer.Character then
 				setSelfIndicator(false)
 			end
-		else
-			applyGhost(char, true)
+		elseif not (info.RevealUntil and os.clock() < info.RevealUntil) then
+			applyGhost(char, true, info.Level, info.Alpha)
 		end
 	end
 	if selfUi and not ghosted[localPlayer.Character] then
@@ -334,24 +345,37 @@ function PhantomVfx.Slash(data)
 		return
 	end
 	local step = data.Step or 1
-	AnimationController.PlayAction(char, "P_Slash" .. step, if data.Finisher then 0.55 else 0.4)
+	local dur = data.Dur or 0.3
+	AnimationController.PlayAction(char, "P_Slash" .. step, dur)
 	local cf = root.CFrame
 	local color = if data.Ambush then GOLD else VIOLET
-	if step == 3 then
-		local stab = part(V3(0.35, 0.35, 2), cf * CF(0, 0.4, -3), color, BLOCK, 0.05)
-		tw(stab, 0.2, { Size = V3(0.12, 0.12, 9), CFrame = cf * CF(0, 0.4, -6.5), Transparency = 1 })
-		Debris:AddItem(stab, 0.25)
+	-- Vệt dao mỏng, gọn như cắt lụa (Hidden Blade): mỗi đòn một đường riêng
+	if step == 1 then
+		-- Cắt ngang cổ họng
+		local arc = part(V3(5.2, 0.1, 0.1), cf * CF(0.9, 1.1, -2.5) * ANG(0, rad(38), 0), WHITE, BLOCK, 0.05)
+		tw(arc, 0.14, { CFrame = cf * CF(-0.9, 1.1, -2.8) * ANG(0, rad(-38), 0), Size = V3(6.4, 0.03, 0.03), Transparency = 1 }, Enum.EasingStyle.Quart)
+		Debris:AddItem(arc, 0.2)
+	elseif step == 2 then
+		-- Đâm ngược từ dưới lên vào sườn
+		local stab = part(V3(0.1, 0.1, 2.2), cf * CF(-0.7, -0.2, -2.0) * ANG(rad(32), 0, 0), WHITE, BLOCK, 0.05)
+		tw(stab, 0.14, { Size = V3(0.03, 0.03, 4.8), CFrame = cf * CF(-0.4, 0.6, -3.3) * ANG(rad(32), 0, 0), Transparency = 1 }, Enum.EasingStyle.Quart)
+		Debris:AddItem(stab, 0.2)
+	elseif step == 3 then
+		-- Rạch ngang tầm thấp (gân khoeo)
+		local low = part(V3(5.6, 0.1, 0.1), cf * CF(1.0, -1.5, -2.2) * ANG(0, rad(42), 0), color, BLOCK, 0.05)
+		tw(low, 0.16, { CFrame = cf * CF(-1.0, -1.5, -2.7) * ANG(0, rad(-52), 0), Size = V3(7.0, 0.03, 0.03), Transparency = 1 }, Enum.EasingStyle.Quart)
+		Debris:AddItem(low, 0.22)
 	else
-		local a0 = if step == 1 then 50 else -50
-		local arc = part(V3(6.5, 0.22, 0.22), cf * CF(0, 0.6, -3.6) * ANG(0, 0, rad(a0)), color, BLOCK, 0.05)
-		tw(arc, 0.2, { CFrame = cf * CF(0, 0.6, -4.6) * ANG(0, 0, rad(-a0)), Size = V3(8.5, 0.05, 0.05), Transparency = 1 })
-		Debris:AddItem(arc, 0.25)
+		-- Đâm thẳng vào điểm mù (nhát kết)
+		local stab = part(V3(0.12, 0.12, 2), cf * CF(0, 0.5, -2.6), WHITE, BLOCK, 0.03)
+		tw(stab, 0.18, { Size = V3(0.03, 0.03, 8), CFrame = cf * CF(0, 0.5, -5.2), Transparency = 1 }, Enum.EasingStyle.Quart)
+		Debris:AddItem(stab, 0.24)
+		flash(cf.Position + cf.LookVector * 4, RED, 10, 0.25)
 	end
 	sparks(cf.Position + cf.LookVector * 4, cf.LookVector, 4, color, 1.0)
 	if data.Ambush then
 		ring(groundAt(root.Position) + V3(0, 0.3, 0), 3, 16, GOLD, 0.4, 0.25)
 		flash(root.Position, GOLD, 16, 0.3)
-		floatText(root.Position + cf.LookVector * 3 + V3(0, 3, 0), "PHỤC KÍCH!", GOLD, 30, 1.2)
 		if isLocal(char) then
 			CameraController.AddShake(0.3)
 		end
@@ -385,7 +409,7 @@ function PhantomVfx.Skill(data)
 		sparks(pos, V3(0, 1, 0), 8, PURPLE, 1.3)
 	elseif kind == "Appear" then
 		if typeof(char) == "Instance" then
-			AnimationController.PlayAction(char, "P_Appear", 0.5)
+			AnimationController.PlayAction(char, "P_Appear", 0.45)
 		end
 		ring(gp + V3(0, 0.3, 0), 2, 16, VIOLET, 0.4, 0.25)
 		flash(pos, VIOLET, 16, 0.3)
@@ -398,6 +422,12 @@ function PhantomVfx.Skill(data)
 		if isLocal(char) then
 			CameraController.AddShake(0.12)
 		end
+	elseif kind == "HunterCut" then
+		-- Lướt xuyên + đâm (Thợ Săn Bóng Đêm): luân phiên 3 tư thế chém
+		if typeof(char) == "Instance" then
+			AnimationController.PlayAction(char, "P_Slash" .. ((data.Index or 1) % 3 + 1), 0.28)
+		end
+		emit(pos, { Count = 10, Color = DARKP, Color2 = PURPLE, Size = 2.0, Life = 0.5, Speed = 8, Texture = TEX.smoke, T0 = 0.35, Light = 0.2 })
 	end
 end
 
@@ -424,7 +454,6 @@ function PhantomVfx.Strike(data)
 	flash(center, color, if heavy then 24 else 14, 0.3)
 	if heavy then
 		ring(groundAt(tpos) + V3(0, 0.3, 0), 3, 26, PURPLE, 0.5, 0.3)
-		floatText(center + V3(0, 2, 0), if data.Ambush then "PHỤC KÍCH!" else "NHÁT CẮT CUỐI!", GOLD, 32, 1.4)
 		localShake(tpos, 0.8)
 	else
 		localShake(tpos, 0.25)
@@ -623,9 +652,327 @@ function PhantomVfx.Eclipse(data)
 end
 
 ----------------------------------------------------------------
+-- Chí mạng / Ám sát: chữ nổi trên đầu mục tiêu
+----------------------------------------------------------------
+function PhantomVfx.Crit(data)
+	local pos = data.Position
+	if typeof(pos) ~= "Vector3" then
+		return
+	end
+	floatText(pos, data.Text or "CHÍ MẠNG!", if data.Backstab then GOLD else VIOLET, if data.Backstab then 30 else 24, 1.1)
+	if data.Backstab then
+		ring(groundAt(pos) + V3(0, 0.3, 0), 2, 12, GOLD, 0.35, 0.2)
+		localShake(pos, 0.3)
+	end
+end
+
+----------------------------------------------------------------
+-- Trạng thái trên mục tiêu: Làm chậm / Chảy máu / Độc (Highlight lộ vị trí)
+----------------------------------------------------------------
+local POISON = Color3.fromRGB(110, 230, 140)
+local BLOOD = Color3.fromRGB(190, 20, 40)
+local marks = setmetatable({}, { __mode = "k" })
+
+local function markTarget(target, fill, outline, dur)
+	local old = marks[target]
+	if old and old.Parent then
+		old:Destroy()
+	end
+	local hl = Instance.new("Highlight")
+	hl.FillColor = fill
+	hl.FillTransparency = 0.8
+	hl.OutlineColor = outline
+	hl.OutlineTransparency = 0.35
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.Parent = target
+	marks[target] = hl
+	Debris:AddItem(hl, dur)
+end
+
+function PhantomVfx.Status(data)
+	local target = data.Target
+	if typeof(target) ~= "Instance" then
+		return
+	end
+	local root = charRoot(target)
+	local dur = data.Duration or 3
+	if data.Kind == "Poison" then
+		markTarget(target, POISON, POISON, dur)
+	elseif data.Kind == "Slow" and root then
+		emit(groundAt(root.Position) + V3(0, 0.4, 0), { Count = 10, Color = DARKP, Color2 = PURPLE, Size = 1.6, Life = 0.6, Speed = 4, Texture = TEX.smoke, T0 = 0.4, Light = 0.1 })
+	elseif data.Kind == "Bleed" and root then
+		emit(root.Position, { Count = 12, Color = BLOOD, Color2 = RED, Size = 0.7, Life = 0.5, Speed = 9, Texture = TEX.sparkle, T0 = 0.1, Light = 0.2, Accel = V3(0, -30, 0) })
+	end
+end
+
+function PhantomVfx.Tick(data)
+	local root = charRoot(data.Target)
+	if not root then
+		return
+	end
+	if data.Kind == "Poison" then
+		emit(root.Position, { Count = 8, Color = POISON, Color2 = Color3.fromRGB(40, 140, 70), Size = 0.8, Life = 0.6, Speed = 5, Texture = TEX.sparkle, T0 = 0.15, Light = 0.4, Accel = V3(0, 4, 0) })
+	else
+		emit(root.Position, { Count = 8, Color = BLOOD, Color2 = RED, Size = 0.6, Life = 0.45, Speed = 8, Texture = TEX.sparkle, T0 = 0.1, Light = 0.2, Accel = V3(0, -30, 0) })
+	end
+end
+
+----------------------------------------------------------------
+-- Bom Khói & Màn Sương Tử Thần: cụm khói + kẻ địch ngoài chủ trong vùng bị mất tầm nhìn
+----------------------------------------------------------------
+function PhantomVfx.Smoke(data)
+	local pos, radius, dur = data.Position, data.Radius or 14, data.Duration or 4
+	if typeof(pos) ~= "Vector3" then
+		return
+	end
+	local char = data.Character
+	if typeof(char) == "Instance" then
+		AnimationController.PlayAction(char, "P_Smoke", 0.4)
+	end
+	local gp = groundAt(pos)
+	local smokeColor = Color3.fromRGB(46, 40, 62)
+
+	-- Nổ bom: vụ sáng nhỏ rồi khói bùng ra
+	flash(pos, VIOLET, 18, 0.25)
+	ring(gp + V3(0, 0.3, 0), 2, radius * 2, PURPLE, 0.5, 0.25)
+	for k = 1, 6 do
+		local a = (k / 6) * math.pi * 2
+		local c = gp + V3(math.cos(a) * radius * 0.45, radius * 0.22, math.sin(a) * radius * 0.45)
+		local b = part(V3(2, 2, 2), CF(gp + V3(0, 1.2, 0)), smokeColor, BALL, 0.35, Enum.Material.SmoothPlastic)
+		tw(b, 0.6, { Size = V3(radius * 0.9, radius * 0.7, radius * 0.9), Position = c, Transparency = 0.55 })
+		task.delay(dur, function()
+			if b.Parent then
+				tw(b, 0.8, { Transparency = 1 })
+			end
+		end)
+		Debris:AddItem(b, dur + 1)
+	end
+
+	-- Khói liên tục trong suốt thời gian tồn tại
+	local holder = part(V3(radius * 1.2, 1, radius * 1.2), CF(gp + V3(0, 2, 0)), WHITE, BLOCK, 1)
+	local em = Instance.new("ParticleEmitter")
+	em.Texture = TEX.smoke
+	em.Color = ColorSequence.new(smokeColor, Color3.fromRGB(70, 56, 96))
+	em.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 12) })
+	em.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	em.Lifetime = NumberRange.new(2, 3)
+	em.Speed = NumberRange.new(1, 4)
+	em.SpreadAngle = Vector2.new(180, 180)
+	em.Rate = 38
+	em.LightEmission = 0
+	em.Rotation = NumberRange.new(0, 360)
+	em.RotSpeed = NumberRange.new(-30, 30)
+	em.Parent = holder
+	task.delay(dur, function()
+		em.Enabled = false
+	end)
+	Debris:AddItem(holder, dur + 3.2)
+	localShake(pos, 0.25)
+
+	-- Kẻ địch (người chơi local không phải chủ bàn) đứng trong khói: tầm nhìn tối đi
+	if isLocal(char) then
+		return
+	end
+	local pg = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return
+	end
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "PhSmokeGui"
+	sg.ResetOnSpawn = false
+	sg.IgnoreGuiInset = true
+	sg.DisplayOrder = 30
+	sg.Parent = pg
+	local dim = Instance.new("Frame")
+	dim.Size = UDim2.fromScale(1, 1)
+	dim.BackgroundColor3 = Color3.fromRGB(20, 16, 30)
+	dim.BackgroundTransparency = 1
+	dim.BorderSizePixel = 0
+	dim.Parent = sg
+	local t0 = os.clock()
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		local r = charRoot(localPlayer.Character)
+		local inside = r ~= nil and (r.Position - pos).Magnitude <= radius
+		local want = if inside and os.clock() - t0 < dur then 0.35 else 1
+		dim.BackgroundTransparency += (want - dim.BackgroundTransparency) * 0.2
+		if os.clock() - t0 > dur + 0.6 then
+			conn:Disconnect()
+			sg:Destroy()
+		end
+	end)
+end
+
+----------------------------------------------------------------
+-- Phi Đao Độc: 3 con hình quạt bay theo hướng server (chỉ là hình ảnh, trúng/ghim do server báo)
+----------------------------------------------------------------
+local knifeState = {}
+
+function PhantomVfx.Knives(data)
+	local char = data.Character
+	if typeof(char) == "Instance" then
+		AnimationController.PlayAction(char, "P_Throw", 0.3)
+	end
+	local origin, dirs = data.Origin, data.Dirs
+	if typeof(origin) ~= "Vector3" or typeof(dirs) ~= "table" then
+		return
+	end
+	local speed, range = data.Speed or 120, data.Range or 60
+	local st = { Parts = {}, T0 = os.clock() }
+	knifeState[data.Id] = st
+	for i, dir in dirs do
+		local k = part(V3(0.14, 0.14, 1.5), CFrame.lookAt(origin, origin + dir), POISON, BLOCK, 0.05)
+		local a0 = Instance.new("Attachment")
+		a0.Position = V3(0, 0.07, 0)
+		a0.Parent = k
+		local a1 = Instance.new("Attachment")
+		a1.Position = V3(0, -0.07, 0)
+		a1.Parent = k
+		local tr = Instance.new("Trail")
+		tr.Attachment0, tr.Attachment1 = a0, a1
+		tr.Lifetime = 0.2
+		tr.Color = ColorSequence.new(POISON, DARKP)
+		tr.Transparency = NumberSequence.new(0.1, 1)
+		tr.LightEmission = 0.6
+		tr.Parent = k
+		st.Parts[i] = { Part = k, Dir = dir, Pos = origin }
+	end
+	local conn
+	conn = RunService.Heartbeat:Connect(function(dt)
+		local alive = false
+		for _, kn in st.Parts do
+			if kn.Part and kn.Part.Parent then
+				alive = true
+				kn.Pos += kn.Dir * speed * dt
+				kn.Part.CFrame = CFrame.lookAt(kn.Pos, kn.Pos + kn.Dir)
+			end
+		end
+		if not alive or os.clock() - st.T0 > range / speed + 0.3 then
+			conn:Disconnect()
+			for _, kn in st.Parts do
+				if kn.Part then
+					kn.Part:Destroy()
+				end
+			end
+			knifeState[data.Id] = nil
+		end
+	end)
+end
+
+function PhantomVfx.KnifeHit(data)
+	local pos = data.Position
+	local st = knifeState[data.Id]
+	if st and st.Parts[data.Index] and st.Parts[data.Index].Part then
+		st.Parts[data.Index].Part:Destroy()
+	end
+	if typeof(pos) ~= "Vector3" then
+		return
+	end
+	sparks(pos, V3(0, 1, 0), 8, POISON, 1.1)
+	ball(pos, 0.8, 3.4, POISON, 0.25, 0.2)
+	if not data.Wall then
+		emit(pos, { Count = 10, Color = POISON, Color2 = Color3.fromRGB(40, 140, 70), Size = 0.9, Life = 0.6, Speed = 6, Texture = TEX.sparkle, T0 = 0.1, Light = 0.5 })
+	end
+end
+
+----------------------------------------------------------------
+-- Lướt xuyên (Thợ Săn Bóng Đêm) + bản thân lộ bóng mờ 0.2s lúc văng dao
+----------------------------------------------------------------
+function PhantomVfx.Dash(data)
+	local from, to = data.From, data.To
+	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" then
+		return
+	end
+	local d = to - from
+	if d.Magnitude < 0.5 then
+		return
+	end
+	local mid = from + d * 0.5
+	local bar = part(V3(0.5, 0.5, d.Magnitude), CFrame.lookAt(mid, to), DARKP, BLOCK, 0.2)
+	tw(bar, 0.25, { Size = V3(0.05, 0.05, d.Magnitude), Transparency = 1 }, Enum.EasingStyle.Quart)
+	Debris:AddItem(bar, 0.3)
+	local core = part(V3(0.12, 0.12, d.Magnitude), CFrame.lookAt(mid, to), WHITE, BLOCK, 0.1)
+	tw(core, 0.18, { Transparency = 1 })
+	Debris:AddItem(core, 0.22)
+	emit(from, { Count = 12, Color = DARKP, Color2 = Color3.fromRGB(70, 40, 120), Size = 2.4, Life = 0.6, Speed = 8, Texture = TEX.smoke, T0 = 0.3, Light = 0.1 })
+end
+
+function PhantomVfx.Reveal(data)
+	local char = data.Character
+	if typeof(char) ~= "Instance" then
+		return
+	end
+	local info = ghosted[char]
+	if not info then
+		return
+	end
+	local t = data.Time or 0.2
+	info.RevealUntil = os.clock() + t
+	applyGhost(char, false, info.Level, info.Alpha)
+	task.delay(t, function()
+		if ghosted[char] == info then
+			info.RevealUntil = nil
+			applyGhost(char, true, info.Level, info.Alpha)
+		end
+	end)
+end
+
+----------------------------------------------------------------
+-- Lưỡi Hái Ngàn Năm: bắt đầu / kết thúc / cú kết liễu từ trên không
+----------------------------------------------------------------
+function PhantomVfx.Requiem(data)
+	local char = data.Character
+	local phase = data.Phase
+	if phase == "Start" then
+		local pos = data.Position
+		if typeof(char) == "Instance" then
+			AnimationController.PlayAction(char, "P_Vanish", 0.5)
+		end
+		if typeof(pos) == "Vector3" then
+			ball(pos, 2, 12, DARKP, 0.5, 0.15)
+			ring(groundAt(pos) + V3(0, 0.3, 0), 3, 26, PURPLE, 0.7, 0.3)
+			emit(pos, { Count = 50, Color = DARKP, Color2 = Color3.fromRGB(70, 40, 120), Size = 4, Life = 1.2, Speed = 14, Texture = TEX.smoke, T0 = 0.25, Light = 0.1 })
+			floatText(pos + V3(0, 4, 0), "THỢ SĂN BÓNG ĐÊM", VIOLET, 30, 1.4)
+			localShake(pos, 0.4)
+		end
+	elseif phase == "Plunge" then
+		local from, to = data.From, data.To
+		if typeof(char) == "Instance" then
+			AnimationController.PlayAction(char, "P_Air", 0.45)
+		end
+		if typeof(from) == "Vector3" and typeof(to) == "Vector3" then
+			local d = to - from
+			local bar = part(V3(0.3, 0.3, d.Magnitude), CFrame.lookAt(from + d * 0.5, to), WHITE, BLOCK, 0.1)
+			tw(bar, 0.3, { Size = V3(0.04, 0.04, d.Magnitude), Transparency = 1 }, Enum.EasingStyle.Quart)
+			Debris:AddItem(bar, 0.35)
+			task.delay(0.2, function()
+				ring(groundAt(to) + V3(0, 0.3, 0), 3, 22, PURPLE, 0.5, 0.3)
+				sparks(to + V3(0, 1, 0), V3(0, 1, 0), 18, VIOLET, 2.2)
+				flash(to, WHITE, 22, 0.3)
+				localShake(to, 0.7)
+			end)
+		end
+	elseif phase == "End" then
+		local root = charRoot(char)
+		if root then
+			ring(groundAt(root.Position) + V3(0, 0.3, 0), 2, 14, PURPLE, 0.4, 0.2)
+		end
+	end
+end
+
+----------------------------------------------------------------
 -- Điều phối
 ----------------------------------------------------------------
 local handlers = {
+	PhCrit = PhantomVfx.Crit,
+	PhStatus = PhantomVfx.Status,
+	PhTick = PhantomVfx.Tick,
+	PhSmoke = PhantomVfx.Smoke,
+	PhKnives = PhantomVfx.Knives,
+	PhKnifeHit = PhantomVfx.KnifeHit,
+	PhDash = PhantomVfx.Dash,
+	PhReveal = PhantomVfx.Reveal,
+	PhRequiem = PhantomVfx.Requiem,
 	PhStealth = PhantomVfx.Stealth,
 	PhSlash = PhantomVfx.Slash,
 	PhSkill = PhantomVfx.Skill,

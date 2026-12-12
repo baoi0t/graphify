@@ -701,8 +701,8 @@ function HudController.ApplyPhantomLoadout(): ()
 		table.insert(hits, { Name = h.Name, Damage = h.Damage, AdRatio = h.AdRatio })
 	end
 	setSlot("M1", {
-		Title = "Dao Găm Bóng", FullName = "Song Dao Bóng Tối (Chuột trái)", KeyLabel = "M1", Color = Color3.fromRGB(225, 215, 255),
-		Desc = string.format("Combo 3 nhát dao găm. Đòn đầu tiên khi đang ẩn thân là PHỤC KÍCH, gây x%.1f sát thương và lộ diện.", P.AmbushMult),
+		Title = "Đoản Đao Ẩn", FullName = "Hidden Blade (Chuột trái)", KeyLabel = "M1", Color = Color3.fromRGB(225, 215, 255),
+		Desc = string.format("Combo 4 đòn Hidden Blade. Đòn đầu khi thoát tàng hình luôn chí mạng (x%.1f), ÁM SÁT x%.1f nếu đánh từ phía sau.", P.StealthCritMult, P.BackstabMult),
 		Hits = hits,
 	})
 	setSlot("Dash", {
@@ -715,25 +715,25 @@ function HudController.ApplyPhantomLoadout(): ()
 		local extra: { string }? = nil
 		if k == "Q" then
 			extra = {
-				string.format("Tàng hình %ds, tăng %d%% tốc độ chạy", c.Duration, math.round(c.SpeedBonus * 100)),
-				string.format("Nội tại: đứng yên %.1fs ngoài giao tranh sẽ tự ẩn thân", P.Stealth.IdleTime),
+				string.format("Tự chọn mục tiêu gần nhất trong tầm %d, hiện ra sau lưng rồi đâm (choáng %.2fs)", c.Range, c.Stun),
+				string.format("Mục tiêu đang quay lưng: hồi ngay %d%% thời gian hồi chiêu", math.round(c.BackRefund * 100)),
+				string.format("Nội tại: %ds ngoài giao tranh (hoặc ngay sau khi hạ gục) tự hòa vào bóng tối", P.Stealth.PassiveDelay),
 			}
 		elseif k == "E" then
 			extra = {
-				string.format("Tự chọn kẻ địch gần nhất trong tầm %d, xuất hiện sau lưng", c.Range),
-				string.format("Từ lúc ẩn thân: x%.1f sát thương; choáng %.1fs", c.AmbushMult, c.Stun),
+				string.format("Vùng mù bán kính %d trong %ds: kẻ địch bị làm chậm %d%% và mất tầm nhìn", c.Radius, c.Duration, math.round(c.Slow * 100)),
+				"Bản thân tàng hình tuyệt đối (ẩn tên + thanh máu), đòn đầu = ÁM SÁT",
 			}
 		elseif k == "R" then
 			extra = {
-				string.format("Phân thân chạy %d studs, nổ sau %ds (bán kính %d)", c.RunDistance, c.Fuse, c.Radius),
-				string.format("Bạn tàng hình ngay %ds", c.StealthTime),
+				string.format("%d phi đao hình quạt (%d°), tầm %d studs, mỗi con %d + %.2f AD", c.Count, c.FanDeg, c.Range, c.Damage, c.AdRatio),
+				string.format("Độc %ds: %d + %.2f AD mỗi %ds, lộ vị trí mục tiêu", c.Poison.Time, c.Poison.Dmg, c.Poison.AdRatio, c.Poison.Tick),
 			}
 		elseif k == "F" then
 			extra = {
-				string.format("Tàng hình tuyệt đối + bất khả xâm phạm trong màn đêm bán kính %d", c.Radius),
-				string.format("Liên tục xuất hiện quanh kẻ địch cắt %d nhát (mỗi nhát %d + %.1f AD)", c.Strikes, c.Damage, c.AdRatio),
-				string.format("Nhát cuối %d + %.1f AD, hất tung kẻ địch", c.FinalDamage, c.FinalAdRatio),
-				string.format("Xong quay về chỗ cũ và ẩn thân thêm %ds", c.StealthAfter),
+				string.format("Thợ Săn Bóng Đêm %ds: tàng hình hoàn toàn, chỉ lộ bóng mờ %.1fs lúc văng dao", c.Duration, c.RevealTime),
+				string.format("Mỗi M1 tự lướt xuyên mục tiêu trong tầm %d từ góc khuất (%d + %.1f AD)", c.Range, c.Damage, c.AdRatio),
+				string.format("Mỗi nhát thứ %d: nhảy lên cắm dao từ trên không xuống gáy (%d + %.1f AD)", c.FinalEvery, c.FinalDamage, c.FinalAdRatio),
 			}
 		end
 		setSlot(k, {
@@ -742,7 +742,7 @@ function HudController.ApplyPhantomLoadout(): ()
 		})
 	end
 	if hintBarLabel then
-		hintBarLabel.Text = "M1: Dao găm  •  Shift: Lướt  •  Q: Ẩn thân  •  E: Xuất hiện sau lưng  •  R: Ảo ảnh  •  F: Màn đêm  •  Ctrl: Hiện chuột  •  M: Đổi nhân vật"
+		hintBarLabel.Text = "M1: Hidden Blade  •  Shift: Lướt  •  Q: Lướt bóng  •  E: Bom khói  •  R: Phi đao độc  •  F: Lưỡi hái ngàn năm  •  Ctrl: Hiện chuột  •  M: Đổi nhân vật"
 	end
 	refreshTooltip()
 end

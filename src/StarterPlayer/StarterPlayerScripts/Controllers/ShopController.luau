@@ -163,12 +163,13 @@ local function refreshShopView(): ()
 			local c = P.Combo
 			local s = P.Skills
 			scalingSummaryLabel.Text = string.format(
-				"Scaling Bóng Ma:\n• Combo: %d / %d / %d (Phục Kích x%.1f)  •  E: %d\n• R: %d  •  F: %d/nhát, nhát cuối %d",
+				"Scaling Sát Thủ: \nCombo: %d / %d / %d / %d (Ám sát x%.1f)\nQ: %d  •  R: %d/phi đao  •  F: %d/nhát, kết liễu %d",
 				math.round(c[1].Damage + ad * c[1].AdRatio),
 				math.round(c[2].Damage + ad * c[2].AdRatio),
 				math.round(c[3].Damage + ad * c[3].AdRatio),
-				P.AmbushMult,
-				math.round(s.E.Damage + ad * s.E.AdRatio),
+				math.round(c[4].Damage + ad * c[4].AdRatio),
+				P.BackstabMult,
+				math.round(s.Q.Damage + ad * s.Q.AdRatio),
 				math.round(s.R.Damage + ad * s.R.AdRatio),
 				math.round(s.F.Damage + ad * s.F.AdRatio),
 				math.round(s.F.FinalDamage + ad * s.F.FinalAdRatio)
